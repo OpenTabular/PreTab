@@ -147,7 +147,9 @@ To distribute your representation as an installable package, advertise it throug
 chebyshev = "pretab_chebyshev:ChebyshevRepresentation"
 ```
 
-Users then load every installed plugin with one call.
+Once the plugin is installed, load it in a fresh Python session. This replaces
+the manual `register_representation()` call above. If you already registered
+`chebyshev` in the same session, discovery skips that name and warns.
 
 ```python
 from pretab import load_entry_point_representations

@@ -5,16 +5,61 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and uses
 [Conventional Commits](https://www.conventionalcommits.org/).
 
-Going forward, this file is updated automatically by `cz bump` on each release.
+Commitizen generates entries during version bumps. Stable release notes group
+related changes from the release candidates.
 
-## Unreleased
+## v1.1.0
+
+### Added
+
+- Set a method, width, or method-specific options for an individual column through
+  `RepresentationConfig` or a mapping. Existing string-valued `feature_preprocessing`
+  entries still work. One-hot overrides support category grouping, dropping, and
+  unknown-category handling.
+- Fit tensor-product or thin-plate splines jointly across numerical columns with
+  `FeatureGroup`. Each group reports its fitted width and output lineage as one block.
+- Use `PenaltySpec` to match supported spline penalties to fitted coefficients,
+  including axis-specific penalties for tensor-product splines. Existing penalty
+  matrix methods remain available.
+- Pass eager Polars DataFrames directly to `Preprocessor` without PyArrow.
+- Use `task_validation="warn"` or `"raise"` to check task and target mismatches before
+  fitting or representation search. The default is `"off"`.
+
+### Changed
+
+- Schema-v1 specs use strict JSON and preserve fitted configuration, output widths,
+  lineage, and supported penalty summaries. Specs can also round-trip supported object
+  arrays and built-in dtypes. Supported 1.0 specs still load in 1.1, but do not assume
+  a 1.0 reader can load new 1.1 specs. Unsupported estimator state raises a typed error.
+  See the [persistence guidance](docs/core_concepts/reproducibility.md#portable-serialization).
+- Missing indicators no longer enter the numerical basis. They are emitted separately,
+  so refitting an affected pipeline can change its output width. Check fitted names,
+  order, and widths before reusing a trained model with a refitted preprocessor.
+
+### Fixed
+
+- Cross-fitting preserves named inputs, sparse or dense matrix output, and missing
+  indicators. Only target-aware blocks of a wrapped `Preprocessor` are refitted in
+  each fold. Dictionary output is not supported for out-of-fold assembly.
+- `RepresentationSearchCV` follows the wrapped estimator's classifier API, passes
+  groups and fit parameters through, and validates candidate methods before fitting.
+- Fitted feature names use input labels where available. Named inputs stay aligned at
+  transform time, pandas output preserves the input index, and empty inputs or wrong
+  array widths raise clearer errors. Inspection reports fitted output widths.
+- Spline placement honors explicit knots and handles tied candidates more reliably.
+  Fitting a spline to a single observed value raises instead of producing a degenerate
+  basis. Standalone B-, M-, I-, and thin-plate splines preserve missing rows in their
+  output. M- and I-spline basis evaluation and out-of-range handling were also corrected.
+- Boolean columns use binary categorical encoding, categorical missing values are
+  handled consistently, and all-missing input columns keep an output block.
+- Invalid periods now raise, and Box-Cox output stays finite below the training minimum.
+- Refitting clears the stale-fit marker, and frozen preprocessors reject incompatible
+  output changes.
 
 ### Removed
 
-- Python 3.10 support. PreTab 1.1 requires Python 3.11 to 3.13
-  (`>=3.11,<3.14`), matching DeepTab 2.1. PreTab 1.0.0 is the final release
-  for Python 3.10; install `pretab<1.1` if you cannot upgrade Python. See the
-  [migration guidance](docs/getting_started/installation.md#python-310-migration).
+- Python 3.10 support. PreTab 1.1 requires Python 3.11 through 3.13. On Python 3.10,
+  stay on `pretab<1.1` or [upgrade Python](docs/getting_started/installation.md#python-310-migration).
 
 ## v1.0.0 (2026-09-06)
 

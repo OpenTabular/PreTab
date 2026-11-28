@@ -1,9 +1,9 @@
 # Multivariate features
 
-Most representations transform one column at a time. Some relationships, though, live in the
-interaction between columns: a smooth surface over latitude and longitude, or a kernel over
-many inputs at once. PreTab's multivariate methods model several columns jointly. This tutorial
-shows how to use them.
+Start with one representation per column. Group columns when a downstream model
+needs features that depend on several inputs at once, such as a smooth surface
+over latitude and longitude. This tutorial shows how to configure a joint basis,
+check what it emits, and decide whether it improves a model.
 
 ## Which methods are multivariate
 
@@ -15,8 +15,8 @@ interaction on a grid.
 
 `tprs`
 : Thin-plate regression spline. A smooth surface over two or more inputs, from the generalized
-additive model literature. It also accepts a single input, though a univariate spline family
-is usually a more natural fit there.
+additive model literature. The standalone transformer also accepts a single input, though a
+univariate spline family is usually a more natural fit there.
 
 `rff`
 : Random Fourier features. A scalable approximation to a shift-invariant kernel.
@@ -25,17 +25,53 @@ is usually a more natural fit there.
 : Nyström kernel map. A landmark-based kernel approximation.
 
 ```{note}
-Use `feature_groups` on `Preprocessor` to apply `tensorspline` or `tprs` to named
-numerical columns jointly. Neither is a per-column `numerical_method`. Random
-Fourier features and Nyström remain standalone transformers; use a scikit-learn
-`ColumnTransformer` to combine them with other representations.
+In PreTab 1.0, tensor-product and thin-plate regression splines were available
+as standalone transformers, not through `Preprocessor`. For example, to apply
+`ThinPlateSplineTransformer` to latitude and longitude while encoding other
+columns, you would combine those transforms in a scikit-learn `ColumnTransformer`.
+
+Starting in PreTab 1.1, declare latitude and longitude together in a
+`FeatureGroup` with `method="tprs"`, as in the
+[thin-plate group example](#alternative-size-a-thin-plate-basis-directly).
+Both `tprs` and `tensorspline` work through `Preprocessor(feature_groups=...)`,
+not as per-column `numerical_method` values.
 ```
+
+Random Fourier features and Nyström still use standalone transformers. Use a
+scikit-learn `ColumnTransformer` to combine them with other representations.
 
 ## Grouped preprocessing with Preprocessor
 
-A feature group owns its source columns and produces one joint block. Other
-columns keep their per-column representations. Here latitude and longitude share
-a tensor-product basis, size receives an RBF expansion, and city is one-hot encoded.
+### 1. Decide what to group
+
+Suppose a regression model needs a location effect. If latitude and longitude
+contribute independently, fit a curve for each using `feature_preprocessing`.
+A linear model can then add the two curves. But if moving north changes the
+prediction differently depending on how far east you are, a sum of two curves
+is not enough. A joint basis gives the same linear model features it can use to
+learn that interaction.
+
+- `RepresentationConfig` specifies **how** to transform an input: the method,
+  an optional local width, and method-specific settings. Put it in
+  `feature_preprocessing` to configure a single column. See
+  [the per-feature example](sklearn_pipeline.md#configure-mixed-columns-with-preprocessor).
+- `FeatureGroup` specifies **which columns** go into one joint transform. It gives
+  the block a name, lists its inputs in axis order, and attaches a
+  `RepresentationConfig` to the group. It does not group or aggregate rows.
+
+```{tip}
+Keep columns separate if their effects are plausibly additive, if your model
+already learns useful interactions from the raw inputs, or if you have too few
+observations across the joint input range. Correlation between two columns is
+not a reason to group them. Compare against an ungrouped baseline on held-out data.
+```
+
+### 2. Declare the group and the per-column settings
+
+Latitude and longitude share one tensor-product spline. Size stays independent
+and gets an RBF expansion, while city uses the configured one-hot encoding. The
+synthetic target includes a latitude-by-longitude interaction that we will use
+to compare models.
 
 ```python
 import numpy as np
@@ -45,13 +81,19 @@ from pretab import FeatureGroup, Preprocessor, RepresentationConfig
 
 group_rng = np.random.default_rng(17)
 data = pd.DataFrame({
-  "longitude": group_rng.uniform(-3, 3, 96),
-  "latitude": group_rng.uniform(-2, 2, 96),
-  "size": group_rng.uniform(20, 200, 96),
-  "city": np.resize(["Lima", "Oslo", "Rome"], 96),
+  "longitude": group_rng.uniform(-3, 3, 240),
+  "latitude": group_rng.uniform(-2, 2, 240),
+  "size": group_rng.uniform(20, 200, 240),
+  "city": np.resize(["Lima", "Oslo", "Rome"], 240),
 })
+target = (
+  data["latitude"] * data["longitude"]
+  + 0.02 * data["size"]
+  + group_rng.normal(0.0, 0.2, len(data))
+)
 data.loc[0, "latitude"] = np.nan
 
+size_basis = RepresentationConfig(method="rbf", output_dim=3)
 location = FeatureGroup(
   name="location",
   columns=("latitude", "longitude"),
@@ -62,7 +104,7 @@ location = FeatureGroup(
 pre = Preprocessor(
   numerical_method="none",
   categorical_method="one-hot",
-  feature_preprocessing={"size": {"method": "rbf", "output_dim": 3}},
+  feature_preprocessing={"size": size_basis},
   feature_groups=[location],
   target_aware=False,
   placement_strategy="uniform",
@@ -74,12 +116,17 @@ blocks = pre.fit_transform(data)
 assert list(blocks) == ["num_size", "group_location", "cat_city"]
 ```
 
-Each group must contain at least two detected numerical columns. A source may
-belong to only one group, and cannot also have an explicit `feature_preprocessing`
-entry. Categorical and Boolean columns cannot be group sources. Set
-`treat_all_integers_as_numerical=True` when low-cardinality integer sources
-would otherwise be detected as categorical.
-See [Configuration](../core_concepts/configuration.md) for feature detection settings.
+`output_structure="blocks"` makes the group easy to inspect: each dictionary
+value is one two-dimensional block with the same rows as `data`. Use the default
+matrix output when your estimator expects a single feature matrix.
+
+```{important}
+A group needs at least two columns that PreTab detects as numerical. A member
+cannot also be in another group or have a `feature_preprocessing` entry. Leave
+categorical and Boolean columns outside groups. If an integer column intended as
+a numerical axis is detected as categorical, check the
+[feature detection settings](../core_concepts/configuration.md) before changing its type.
+```
 
 Group order and source order have different meanings. Output blocks appear as
 ungrouped numerical columns, groups in declaration order, then categorical columns.
@@ -87,13 +134,15 @@ The ordered `columns` tuple determines a group's input axes; it does not need to
 match the DataFrame's column order. Named inference columns are matched by label.
 Arrays and lists instead use fitted input positions and must have the same width.
 
-### Read the fitted width
+### 3. Read the fitted width
 
 Tensor-product `output_dim` is the width **per input axis**, not the total group
-width. Three basis functions on each of two axes produce $3^2 = 9$ joint basis
-columns. With `missing_policy="separate_state"`, two additional raw missing-state
-columns follow that basis, in declared source order. The group therefore has
-eleven output columns, even when one source has no missing values during fitting.
+width. The transform evaluates a spline basis separately along each axis, then
+multiplies every latitude basis value by every longitude basis value for each row.
+Three functions per axis give $3^2 = 9$ joint columns. With
+`missing_policy="separate_state"`, two additional raw missing-state columns follow
+that basis, in declared source order. The group therefore has eleven output
+columns, even when one source has no missing values during fitting.
 
 ```python
 assert pre.output_dims_["group_location"] == 11
@@ -119,10 +168,12 @@ sources do not receive duplicate copies of the joint width in `output_dims_` or
 `get_feature_info()`.
 
 ```{warning}
-Tensor-product width grows multiplicatively with the number of sources. Inspect
-the fitted width and use output budgets before passing a large joint basis to a
-model. `max_features_per_input` applies to the whole group, including raw missing
-states, not to an average width per source.
+Tensor-product width grows multiplicatively: eight functions on each of four
+axes give $8^4 = 4096$ columns before indicators. A large basis can use more
+memory and overfit sparsely observed regions. Start with few axes and a small
+width. Set a budget for the group and the full output, and check the fitted
+width. `max_features_per_input` counts the whole group, including raw missing
+states, not an average per source.
 ```
 
 ```python
@@ -134,9 +185,53 @@ bounded.fit(data)
 assert bounded.output_dims_["group_location"] == 11
 ```
 
-The built-in tensor and thin-plate groups do not use the target. Tensor-product
-splines use local `output_dim`; thin-plate splines use `n_components` to size the
-joint basis. To replace the tensor basis with a six-column thin-plate basis:
+### 4. Check whether grouping helps
+
+Compare a Ridge model with separate latitude and longitude splines against the
+same model with the joint spline. Both use the same size transformation, city
+encoding, and validation folds. Use fresh preprocessors inside the pipelines so
+each fold learns its own transformations from the training rows. Do not reuse
+the blocks fitted above for cross-validation.
+
+```python
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import KFold, cross_val_score
+from sklearn.pipeline import Pipeline
+
+joint_pre = pre.clone_unfitted().set_params(output_structure="matrix")
+axis_basis = RepresentationConfig(method="bspline", output_dim=5, params={"degree": 2})
+separate_pre = joint_pre.clone_unfitted().set_params(
+  feature_groups=[],
+  feature_preprocessing={
+    "latitude": axis_basis,
+    "longitude": axis_basis,
+    "size": size_basis,
+  },
+)
+cv = KFold(n_splits=5, shuffle=True, random_state=17)
+rmse = {}
+for name, configured_pre in {"separate": separate_pre, "joint": joint_pre}.items():
+  model = Pipeline([("pre", configured_pre), ("ridge", Ridge(alpha=0.1))])
+  scores = cross_val_score(model, data, target, cv=cv, scoring="neg_root_mean_squared_error")
+  rmse[name] = -scores.mean()
+
+print(f"Separate RMSE: {rmse['separate']:.3f}; joint RMSE: {rmse['joint']:.3f}")
+assert rmse["joint"] < rmse["separate"]
+```
+
+The joint model has lower validation error here because the example deliberately
+includes an interaction. That is not a reason to group every pair in real data.
+Keep the simpler model if grouping does not improve the metric that matters. For
+geographic prediction, use spatially separated validation splits when the goal
+is to generalize to new areas, rather than copying the random split above.
+
+### Alternative: size a thin-plate basis directly
+
+Both built-in group methods learn their basis from the inputs, not the target.
+Use a tensor-product spline when a few axes and a small grid are suitable. Try a
+thin-plate spline when you want a smooth surface over jointly chosen locations
+without setting a grid size per axis. Its `n_components` requests the width of
+the whole joint basis, not the width per axis.
 
 ```python
 thin_plate = FeatureGroup(
@@ -198,8 +293,10 @@ print(block_widths)
 
 `group_location` is one model input with eleven coordinates. Do not divide eleven
 by the two sources or create two identical joint inputs. This example stops at
-PreTab's dense block-output boundary. It does not construct or fit a DeepTab
-model, and `block_widths` is not a DeepTab configuration object.
+PreTab's dense block-output boundary; `block_widths` is not a DeepTab configuration
+object. DeepTab 2.1 does not accept PreTab's `feature_groups` or structured
+`feature_preprocessing` values through its estimator configuration. Use those
+settings directly with a PreTab `Preprocessor`.
 
 ```{note}
 PreTab accepts eager `polars.DataFrame` inputs, but end-to-end DeepTab training
@@ -236,8 +333,9 @@ A spec does not guarantee compatibility across dependency versions. See
 
 ## A smooth surface with thin-plate splines
 
-Suppose the target is a smooth function of two coordinates. A per-column expansion cannot see
-the interaction, but a thin-plate spline models the surface directly.
+Use the standalone transformer when the input already consists of just the
+coordinates you want to model jointly. Here a thin-plate spline supplies Ridge
+with joint features for a smooth surface over two coordinates.
 
 ```python
 import numpy as np
@@ -254,15 +352,16 @@ y = np.exp(-(X[:, 0] ** 2 + X[:, 1] ** 2)) * 5 + rng.normal(0, 0.2, n)
 
 model = Pipeline([
   ("tps", ThinPlateSplineTransformer(n_components=20, random_state=0)),
-    ("ridge", Ridge(alpha=1.0)),
+  ("ridge", Ridge(alpha=1.0)),
 ])
 
 scores = cross_val_score(model, X, y, cv=5, scoring="r2")
 print(f"5-fold R2: {scores.mean():.3f} +/- {scores.std():.3f}")
 ```
 
-The thin-plate basis captures the radial bump over the two coordinates jointly, something two
-separate one-dimensional splines cannot do.
+The joint basis can represent a radial bump whose height depends on both
+coordinates. A Ridge model with separate one-dimensional splines could only
+add the two fitted curves.
 
 ```{tip}
 Use `n_components` to trade accuracy for cost. More landmarks give a richer surface at higher

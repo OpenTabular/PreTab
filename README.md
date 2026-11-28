@@ -20,11 +20,10 @@
 
 **PreTab** is a modular, scikit-learn compatible representation and preprocessing library
 for tabular data. A single `Preprocessor` detects numerical and categorical columns and
-turns them into model-ready features. Every strategy it uses (splines, neural basis
-expansions, piecewise-linear encoding, binning, kernel approximations, and language
-embeddings) is also available as a standalone transformer. Because it speaks the sklearn
-API, PreTab drops straight into `Pipeline` and `ColumnTransformer` workflows and accepts any
-sklearn transformer alongside its own.
+turns them into model-ready features. Choose representations for individual columns or
+build a joint spline basis for a group of numerical columns. PreTab also provides
+standalone transformers that compose with scikit-learn components in `Pipeline` and
+`ColumnTransformer`.
 
 Fitted preprocessors report which inputs produced each output column. PreTab warns when
 supervised transformers are fitted outside a pipeline or cross-validation context. Supported
@@ -51,8 +50,8 @@ for release highlights and upgrade guidance.
 - **Explicit target usage.** Supervised representations declare their target usage and
   warn when fit outside a controlled context, with a cross-fitting wrapper for out-of-fold
   training features.
-- **Composable and extensible.** Every strategy is a standalone transformer you can import,
-  compose, or subclass; register your own representation and it behaves like a built-in.
+- **Composable and extensible.** Use standalone transformers in a scikit-learn pipeline,
+  or register your own representation for use with `Preprocessor`.
 
 > **Tip:** See
 > [how this compares to scikit-learn's own preprocessing transformers](https://pretab.readthedocs.io/en/latest/getting_started/overview.html#how-this-compares-to-scikit-learns-preprocessing-transformers)
@@ -100,16 +99,16 @@ import); advanced users can also reach them through the namespace shown per tabl
 
 ### Spline expansions
 
-| Transformer                        | Basis                                | Best for                               |
-| ---------------------------------- | ------------------------------------ | -------------------------------------- |
-| `BSplineTransformer`               | B-spline basis                       | General-purpose smooth nonlinearity    |
-| `MSplineTransformer`               | Non-negative B-spline basis          | Density-like, non-negative bases       |
-| `ISplineTransformer`               | Monotone integrated spline           | Effects that must not reverse          |
-| `CubicRegressionSplineTransformer` | Cubic regression spline              | GAM-style additive smooth terms        |
-| `NaturalCubicSplineTransformer`    | Natural cubic spline                 | Smooth effects with linear tails       |
-| `PSplineTransformer`               | Penalized B-spline                   | Smoothness via a difference penalty    |
-| `TensorProductSplineTransformer`   | Tensor-product spline (multivariate) | Smooth interactions across 2+ features |
-| `ThinPlateSplineTransformer`       | Thin-plate spline (multivariate)     | Smooth surfaces across 2+ features     |
+| Transformer                        | Basis                                | Best for                                                      |
+| ---------------------------------- | ------------------------------------ | ------------------------------------------------------------- |
+| `BSplineTransformer`               | B-spline basis                       | General-purpose smooth nonlinearity                           |
+| `MSplineTransformer`               | Non-negative B-spline basis          | Density-like, non-negative bases                              |
+| `ISplineTransformer`               | Monotone integrated spline           | Monotone effects when downstream coefficients are constrained |
+| `CubicRegressionSplineTransformer` | Cubic regression spline              | GAM-style additive smooth terms                               |
+| `NaturalCubicSplineTransformer`    | Natural cubic spline                 | Smooth effects with linear tails                              |
+| `PSplineTransformer`               | Penalized B-spline                   | Smoothness via a difference penalty                           |
+| `TensorProductSplineTransformer`   | Tensor-product spline (multivariate) | Smooth interactions across 2+ features                        |
+| `ThinPlateSplineTransformer`       | Thin-plate spline (multivariate)     | Smooth surfaces across 2+ features                            |
 
 ### Functional expansions
 
@@ -130,11 +129,11 @@ import); advanced users can also reach them through the namespace shown per tabl
 
 ### Numerical encoding
 
-| Transformer                   | Method                                 | Best for                               |
-| ----------------------------- | -------------------------------------- | -------------------------------------- |
-| `PLETransformer`              | Piecewise-linear encoding (supervised) | Strong numerical encoding for models   |
-| `NumericBinningTransformer`   | Uniform/quantile binning, tree-driven  | Discretizing numerical columns         |
-| `PeriodicEncodingTransformer` | Sine/cosine cyclic encoding            | Values that wrap around a known period |
+| Transformer                   | Method                                     | Best for                               |
+| ----------------------------- | ------------------------------------------ | -------------------------------------- |
+| `PLETransformer`              | Piecewise-linear encoding (supervised)     | Strong numerical encoding for models   |
+| `NumericBinningTransformer`   | Uniform/quantile binning or explicit edges | Discretizing numerical columns         |
+| `PeriodicEncodingTransformer` | Sine/cosine cyclic encoding                | Values that wrap around a known period |
 
 ### Categorical encoding and embeddings
 
@@ -146,12 +145,11 @@ import); advanced users can also reach them through the namespace shown per tabl
 > **Warning:** `OneHotFromOrdinalTransformer` is deprecated. Use
 > `categorical_method="one-hot"` (backed by `sklearn.preprocessing.OneHotEncoder`) instead.
 
-> **Note:** Inside the `Preprocessor` you select these by short name, for example `"ple"`,
-> `"rbf"`, `"one-hot"`, `"pretrained"`. See
-> [Representations](https://pretab.readthedocs.io/en/latest/representations/overview.html) for
-> the full catalogue, including exact input/output shapes and per-parameter effects, and the
-> [comparison table](https://pretab.readthedocs.io/en/latest/representations/comparison_table.html)
-> to filter by capability.
+> **Note:** Use short names such as `"ple"`, `"rbf"`, `"one-hot"`, and `"pretrained"` for
+> per-column strategies. Use [feature groups](https://pretab.readthedocs.io/en/latest/tutorials/multivariate_features.html)
+> for `"tensorspline"` and `"tprs"`. Random Fourier features and Nyström are standalone
+> transformers. See the [comparison table](https://pretab.readthedocs.io/en/latest/representations/comparison_table.html)
+> for which methods work with `Preprocessor`.
 
 ## 📚 Documentation
 
@@ -230,8 +228,8 @@ column back to its source feature and representation.
 
 > **Note:** `transform` returns a single stacked array by default, so a `Preprocessor` drops
 > straight into a plain `sklearn.pipeline.Pipeline`. Pass `output_structure="blocks"` (or
-> `return_array=False` for a single call) for the dict-of-feature-blocks form instead (keys
-> prefixed `num_` and `cat_`).
+> `return_array=False` for a single call) for a dictionary of feature blocks. Keys use
+> `num_` and `cat_` for individual features and `group_` for joint representations.
 
 ### Standalone transformers
 

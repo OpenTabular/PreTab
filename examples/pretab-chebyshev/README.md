@@ -26,13 +26,14 @@ pip install -e .
 
 ## Use
 
-Auto-discover every installed extension via the entry-point group:
+Choose one registration method per Python session. To discover installed extensions
+through the entry-point group:
 
 ```python
 import pretab
 
 pretab.load_entry_point_representations()   # registers "chebyshev"
-"chebyshev" in pretab.list_representations(feature_kind="numerical")  # True
+assert "chebyshev" in pretab.list_representations(feature_kind="numerical")
 ```
 
 Or register the class directly, without relying on entry points:
@@ -44,17 +45,30 @@ from pretab_chebyshev import ChebyshevRepresentation
 register_representation("chebyshev", ChebyshevRepresentation, allowed_args=("degree",))
 ```
 
-Then use it like any built-in method:
+Either registration method works with this example. The auto-discovered plugin
+uses its own default degree of five. For manual registration, set `degree=5`
+explicitly to get the same ten columns from two numerical inputs.
 
 ```python
-import numpy as np, pandas as pd
+import numpy as np
+import pandas as pd
+
 from pretab import Preprocessor
 
 X = pd.DataFrame({"a": np.linspace(0, 1, 20), "b": np.linspace(-1, 1, 20)})
-pre = Preprocessor(numerical_method="chebyshev", categorical_method="none", degree=4,
-                   target_aware=False, placement_strategy="uniform")
-out = pre.fit_transform(X, return_array=True)   # shape (20, 8)
+pre = Preprocessor(
+  numerical_method="chebyshev",
+  degree=5,
+  target_aware=False,
+  placement_strategy="uniform",
+)
+out = pre.fit_transform(X, return_array=True)
+assert out.shape == (20, 10)
 ```
+
+Entry-point discovery uses the plugin's defaults. To pass `degree=4` to
+`Preprocessor` and get eight columns here, use manual registration with
+`allowed_args=("degree",)` as shown above.
 
 ## Validate
 

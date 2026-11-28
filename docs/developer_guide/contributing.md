@@ -395,14 +395,16 @@ commits format and rejects non-conforming messages.
 Version bumps are driven by commitizen, wrapped in `just` recipes. Preview first with the
 `-preview` (dry-run) variant, then apply. Each apply recipe updates `version` in
 `pyproject.toml` and updates `CHANGELOG.md` before creating the bump commit and tag.
+Publish and verify a release candidate before cutting the stable release.
 
 | Goal              | Preview                | Apply          |
 | ----------------- | ---------------------- | -------------- |
-| Stable release    | `just bump-preview`    | `just bump`    |
 | Release candidate | `just bump-rc-preview` | `just bump-rc` |
+| Stable release    | `just bump-preview`    | `just bump`    |
 
-The next version is inferred from the conventional commits since the last tag. To force a
-level when it is not auto-detected, append the increment, e.g. `just bump --increment MINOR`.
+The next version is inferred from the conventional commits since the last tag. If you need
+to specify the increment, preview it first, for example with `just bump-rc-preview --increment MINOR`.
+Use the same option when you apply the bump.
 
 ### Changelog
 
