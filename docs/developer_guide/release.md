@@ -12,6 +12,11 @@ The bump commands create the tags locally. Pushing a release tag starts publishi
   [trusted publishing](https://docs.pypi.org/trusted-publishers/), so you do not need an API token.
 - Check the expected version against the [versioning rules](contributing.md#versioning).
   Let Commitizen update the version and changelog when you run the bump.
+- Run `git --version` if you are unsure which Git version you have. The branch
+  commands below use `git switch`, introduced in
+  [Git 2.23](https://github.com/git/git/blob/v2.23.0/Documentation/RelNotes/2.23.0.txt).
+  On older versions, use `git checkout main` to switch to `main` and
+  `git checkout -b release/vX.Y.Z` to create the release branch.
 
 ```{warning}
 If a preview proposes a different version than you expect, stop before running

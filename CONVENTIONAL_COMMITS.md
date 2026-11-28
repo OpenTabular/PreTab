@@ -84,31 +84,27 @@ previous behaviour.
 
 ## Quick Commands
 
-```bash
-# Interactive, guided commit (recommended)
-just commit
+- `just commit`: Write a conventional commit with the interactive prompt.
+- On the release branch, run `just bump-rc-preview` before `just bump-rc`.
+- After the release candidate passes and the release branch merges into `main`,
+  run `just bump-preview` before `just bump`.
+- `cat CHANGELOG.md`: View the changelog.
 
-# Preview the next stable version bump
-just bump-preview
-
-# Apply the version bump (updates version, CHANGELOG, commit, and tag)
-just bump
-
-# Release-candidate bump (rcN)
-just bump-rc-preview
-just bump-rc
-
-# View the changelog
-cat CHANGELOG.md
-```
+Each bump updates the project version and changelog, then creates a commit and
+tag. See the [release guide](docs/developer_guide/release.md) for what to check
+before pushing a tag.
 
 ## Multi-line Commits
 
-```bash
-# Opens your editor
-git commit
+Run the following command to open your editor:
 
-# In the editor:
+```bash
+git commit
+```
+
+Enter the commit message in the editor:
+
+```text
 feat(feature-maps): add a log-spaced frequency strategy
 
 Adds frequency_strategy="log_spaced" to FourierFeatureTransformer, spreading
