@@ -115,10 +115,16 @@ Every pretab transformer participates in the search grid just like a native `skl
 Run this example in the
 {download}`companion notebook <../../examples/per-feature-configuration.ipynb>`.
 
-`Preprocessor` can select column types and build the preprocessing step for you.
-This independent example uses three numerical columns, a Boolean column and a
-string category. Keep their dtypes in a `DataFrame`: Booleans are categorical,
-while these floating-point columns are numerical.
+Use `feature_preprocessing` when some columns need a different method, width, or
+method option from the defaults. It changes only the columns you name. Use
+`numerical_method` and `categorical_method` for settings that should apply to a
+whole type. If two columns need to be transformed jointly, use a
+[feature group](multivariate_features.md#grouped-preprocessing-with-preprocessor)
+instead of giving them identical per-column settings.
+
+This example uses three numerical columns, one Boolean and one string category.
+Keep their dtypes in a `DataFrame`: PreTab detects the floating-point columns
+as numerical and the Boolean as categorical.
 
 ```python
 import json
@@ -140,12 +146,20 @@ frame = pd.DataFrame({
 target = 0.4 * frame["age"] + 2.0 * frame["active"]
 ```
 
-### Request local settings
+### 1. Set defaults and override selected columns
 
-Method strings, mappings and immutable `RepresentationConfig` values can coexist.
-The three numerical columns use RBF expansions with different widths. The Boolean
-uses integer encoding, and the city encoder drops its first learned category.
-Override declaration order does not determine output order.
+Choose the shortest form that captures what each column needs:
+
+- **Method string:** Use `"int"` for `active` when you only need to change the method.
+- **`RepresentationConfig`:** Use a typed value for `age` and `tenure` to give the
+  same RBF method different widths. A local `output_dim` takes precedence over
+  the global `output_dim=7` for that column.
+- **Mapping:** Set `gamma` for the `income` RBF and `drop` for the `city` one-hot
+  encoder under `params`. The typed and mapping forms accept the same settings
+  for a given method.
+
+An unlisted numerical column would use `numerical_method="none"`. The order of
+the override entries does not determine the order of the fitted output.
 
 ```python
 pre = Preprocessor(
@@ -169,12 +183,19 @@ assert requested["output_dim"] == 7
 assert requested["feature_preprocessing"]["age"].output_dim == 2
 ```
 
-### Read the resolved configuration
+```{tip}
+Start with shared settings and override columns only when their data or held-out
+results justify it. Expanding every column can increase cost without improving
+predictions. This example illustrates the configuration forms, not recommended
+methods or widths for these particular features.
+```
 
-`get_resolved_config()` normalizes aliases and applies configuration precedence
-without fitting. The constructor-wide width remains seven, but each numerical
-override supplies its own width. This report does not contain learned categories
-or guarantee the realized output width.
+### 2. Resolve the settings before fitting
+
+`get_params()` shows the request. `get_resolved_config()` shows how PreTab
+interprets it before fitting, for example normalizing `"RBF"` to `"rbf"` and
+using `age`'s width of two instead of seven. It does not show learned categories
+or guarantee the width of the final output.
 
 ```python
 resolved = pre.get_resolved_config()
@@ -185,11 +206,12 @@ assert resolved["feature_preprocessing"]["income"]["params"]["gamma"] == 0.25
 assert not hasattr(pre, "output_dims_")
 ```
 
-### Inspect the fitted state and width
+### 3. Fit in a pipeline and check what came out
 
 Fit inside the pipeline so training and prediction use the same preprocessing.
-The fitted dimensions account for the learned city vocabulary and its dropped
-category, not just the requested RBF widths.
+The three RBF expansions emit two, three, and five columns, and `active` emits
+one. The city encoder learns three categories and drops its first, so it emits
+two columns. The fitted matrix has thirteen columns in total.
 
 ```python
 mixed_model = Pipeline([("pre", pre), ("ridge", Ridge(alpha=1.0))])
@@ -226,7 +248,15 @@ Changing constructor parameters after fitting changes the request, not the
 learned transformers. Fit again to apply a new request.
 ```
 
-### Save and restore the fitted preprocessor
+```{warning}
+With `drop="first"` and the default `handle_unknown="ignore"`, an unseen city and
+the dropped city both produce an all-zero city block. Do not drop a category
+if the model needs to distinguish those cases. See
+[categorical encoding](../representations/categorical_encoding.md#one-hot-encoding)
+for unknown-category options.
+```
+
+### 4. Save and restore the fitted preprocessor
 
 `to_spec()` captures the fitted preprocessing state, including the typed local
 settings. Pass the JSON-decoded specification to `from_spec()` to restore it
