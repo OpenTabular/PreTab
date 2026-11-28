@@ -198,8 +198,10 @@ print(block_widths)
 
 `group_location` is one model input with eleven coordinates. Do not divide eleven
 by the two sources or create two identical joint inputs. This example stops at
-PreTab's dense block-output boundary. It does not construct or fit a DeepTab
-model, and `block_widths` is not a DeepTab configuration object.
+PreTab's dense block-output boundary; `block_widths` is not a DeepTab configuration
+object. DeepTab 2.1 does not accept PreTab's `feature_groups` or structured
+`feature_preprocessing` values through its estimator configuration. Use those
+settings directly with a PreTab `Preprocessor`.
 
 ```{note}
 PreTab accepts eager `polars.DataFrame` inputs, but end-to-end DeepTab training

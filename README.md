@@ -100,16 +100,16 @@ import); advanced users can also reach them through the namespace shown per tabl
 
 ### Spline expansions
 
-| Transformer                        | Basis                                | Best for                               |
-| ---------------------------------- | ------------------------------------ | -------------------------------------- |
-| `BSplineTransformer`               | B-spline basis                       | General-purpose smooth nonlinearity    |
-| `MSplineTransformer`               | Non-negative B-spline basis          | Density-like, non-negative bases       |
-| `ISplineTransformer`               | Monotone integrated spline           | Effects that must not reverse          |
-| `CubicRegressionSplineTransformer` | Cubic regression spline              | GAM-style additive smooth terms        |
-| `NaturalCubicSplineTransformer`    | Natural cubic spline                 | Smooth effects with linear tails       |
-| `PSplineTransformer`               | Penalized B-spline                   | Smoothness via a difference penalty    |
-| `TensorProductSplineTransformer`   | Tensor-product spline (multivariate) | Smooth interactions across 2+ features |
-| `ThinPlateSplineTransformer`       | Thin-plate spline (multivariate)     | Smooth surfaces across 2+ features     |
+| Transformer                        | Basis                                | Best for                                                      |
+| ---------------------------------- | ------------------------------------ | ------------------------------------------------------------- |
+| `BSplineTransformer`               | B-spline basis                       | General-purpose smooth nonlinearity                           |
+| `MSplineTransformer`               | Non-negative B-spline basis          | Density-like, non-negative bases                              |
+| `ISplineTransformer`               | Monotone integrated spline           | Monotone effects when downstream coefficients are constrained |
+| `CubicRegressionSplineTransformer` | Cubic regression spline              | GAM-style additive smooth terms                               |
+| `NaturalCubicSplineTransformer`    | Natural cubic spline                 | Smooth effects with linear tails                              |
+| `PSplineTransformer`               | Penalized B-spline                   | Smoothness via a difference penalty                           |
+| `TensorProductSplineTransformer`   | Tensor-product spline (multivariate) | Smooth interactions across 2+ features                        |
+| `ThinPlateSplineTransformer`       | Thin-plate spline (multivariate)     | Smooth surfaces across 2+ features                            |
 
 ### Functional expansions
 
@@ -130,11 +130,11 @@ import); advanced users can also reach them through the namespace shown per tabl
 
 ### Numerical encoding
 
-| Transformer                   | Method                                 | Best for                               |
-| ----------------------------- | -------------------------------------- | -------------------------------------- |
-| `PLETransformer`              | Piecewise-linear encoding (supervised) | Strong numerical encoding for models   |
-| `NumericBinningTransformer`   | Uniform/quantile binning, tree-driven  | Discretizing numerical columns         |
-| `PeriodicEncodingTransformer` | Sine/cosine cyclic encoding            | Values that wrap around a known period |
+| Transformer                   | Method                                     | Best for                               |
+| ----------------------------- | ------------------------------------------ | -------------------------------------- |
+| `PLETransformer`              | Piecewise-linear encoding (supervised)     | Strong numerical encoding for models   |
+| `NumericBinningTransformer`   | Uniform/quantile binning or explicit edges | Discretizing numerical columns         |
+| `PeriodicEncodingTransformer` | Sine/cosine cyclic encoding                | Values that wrap around a known period |
 
 ### Categorical encoding and embeddings
 

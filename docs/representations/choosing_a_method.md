@@ -15,16 +15,20 @@ The right representation depends on what sits downstream.
 
 ## Match the method to the signal
 
-| If the relationship is...          | Reach for...                              |
-| ---------------------------------- | ----------------------------------------- |
-| Smooth and curved                  | B-spline, natural cubic spline, P-spline  |
-| Monotone (must not reverse)        | I-spline                                  |
-| Sharp, threshold-like              | PLE, numeric binning, ReLU expansion      |
-| Local bumps around centers         | RBF expansion                             |
-| Periodic (known period)            | Periodic encoding with an explicit period |
-| Oscillations over the fitted range | Fourier features                          |
-| A smooth surface over two inputs   | Tensor-product or thin-plate spline       |
-| A general kernel over many inputs  | Random Fourier features, Nyström          |
+| If the relationship is...          | Reach for...                                      |
+| ---------------------------------- | ------------------------------------------------- |
+| Smooth and curved                  | B-spline, natural cubic spline, P-spline          |
+| Monotone (must not reverse)        | I-spline with constrained downstream coefficients |
+| Sharp, threshold-like              | PLE, numeric binning, ReLU expansion              |
+| Local bumps around centers         | RBF expansion                                     |
+| Periodic (known period)            | Periodic encoding with an explicit period         |
+| Oscillations over the fitted range | Fourier features                                  |
+| A smooth surface over two inputs   | Tensor-product or thin-plate spline               |
+| A general kernel over many inputs  | Random Fourier features, Nyström                  |
+
+An I-spline basis does not make an unconstrained model monotone. For a linear
+combination of I-spline columns, use nonnegative coefficients for a nondecreasing
+effect or nonpositive coefficients for a nonincreasing effect.
 
 ```{tip}
 When unsure, start with the `"standard"` preset (min-max scaling, integer categoricals, and

@@ -27,9 +27,13 @@ column holding the bin index. Pass `encode="onehot"` or `encode="soft"` if you w
 
 ### Spline width has a floor
 
-Each spline enforces a minimum width tied to its degree. Requesting fewer basis functions
-than the floor raises an error at `fit` time rather than silently clamping, so keep
-`output_dim` at or above the floor.
+For B-, M-, and I-splines, `Preprocessor` clamps a fixed `output_dim` to `[5, 50]`
+and warns when it adjusts the request. For example, with `numerical_method="bspline"`,
+`target_aware=False`, and `placement_strategy="uniform"`, a request for `output_dim=4`
+fits five basis columns for one numerical feature. A standalone
+`BSplineTransformer(output_dim=4)` fits four at the default cubic degree.
+Standalone spline transformers do not apply this clamp; a width below the family's
+minimum raises an error.
 
 | Family                            | Minimum width (floor)                             |
 | --------------------------------- | ------------------------------------------------- |
