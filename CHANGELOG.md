@@ -5,125 +5,61 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/) and uses
 [Conventional Commits](https://www.conventionalcommits.org/).
 
-Going forward, this file is updated automatically by `cz bump` on each release.
+Commitizen generates entries during version bumps. Stable release notes group
+related changes from the release candidates.
 
-## v1.1.0rc1 (2026-11-28)
+## v1.1.0
 
-### Feat
+### Added
 
-- **compose**: summarize fitted override settings
-- **compose**: include fitted metadata in specs
-- **compose**: serialize typed penalty values
-- **search**: validate task targets before cross-validation
-- **core**: validate task targets before fitting
-- **config**: add task validation policy parameter
-- **core**: add task target validation helper
-- **spline**: add checksummed penalty summaries
-- **extension**: check typed penalty capabilitie
-- **spline**: expose typed tensor penaltie
-- **spline**: expose typed curvature penalties
-- **spline**: expose typed P-spline penalties
-- **spline**: expose typed difference penalties
-- **spline**: add immutable penalty specifications
-- **compose**: audit grouped widths in budgets and reports
-- **compose**: expose grouped output layout and lineage
-- **compose**: construct ordered feature group pipelines
-- **compose**: validate feature group conflicts before fitting
-- **compose**: add ordered feature group configuration
-- **compose**: declare grouped representation capabilities
-- **config**: enable per-feature one-hot options
-- **config**: report effective per-feature settings
-- **preprocessor**: support structured sklearn configuration
-- **factory**: accept resolved representation configs
-- **config**: resolve per-feature representation settings
-- **config**: validate representation capabilities
-- **config**: add path-aware representation validation
-- **config**: normalize representation configuration inputs
-- **config**: add immutable representation configuration
-- **python**: require Python 3.11
+- Set a method, width, or method-specific options for an individual column through
+  `RepresentationConfig` or a mapping. Existing string-valued `feature_preprocessing`
+  entries still work. One-hot overrides support category grouping, dropping, and
+  unknown-category handling.
+- Fit tensor-product or thin-plate splines jointly across numerical columns with
+  `FeatureGroup`. Each group reports its fitted width and output lineage as one block.
+- Use `PenaltySpec` to match supported spline penalties to fitted coefficients,
+  including axis-specific penalties for tensor-product splines. Existing penalty
+  matrix methods remain available.
+- Pass eager Polars DataFrames directly to `Preprocessor` without PyArrow.
+- Use `task_validation="warn"` or `"raise"` to check task and target mismatches before
+  fitting or representation search. The default is `"off"`.
 
-### Fix
+### Changed
 
-- **ci**: resolve output parity and Pyright failures
-- **compose**: reject unsupported estimators in specs
-- **compose**: reject inconsistent spec metadata
-- **compose**: preserve legacy fingerprints across override syntax
-- **compose**: check Polars dependency when restoring specs
-- splines penalty tests
-- **compose**: restore grouped specs and name empty sources
-- **compose**: report missing fitted group sources
-- **serialization**: round-trip typed representation configs
-- **inspection**: report fitted feature dimensions
-- **serialization**: resolve sklearn state typing errors
-- **periodic**: reject invalid periods
-- **preprocessor**: guard frozen output changes
-- **preprocessor**: raise a typed error for input without rows at fit
-- **splines**: reject a feature with a single observed value at fit
-- **preprocessor**: clear the stale mark after a successful fit
-- **search**: validate methods before any candidate is fitted
-- **logging**: clamp verbosity levels outside 0-3
-- **preprocessor**: resolve width-check conflicts with main
-- **serialization**: resolve strict JSON conflicts with main
-- **serialization**: encode object arrays and builtin dtypes in specs
-- **transformers**: resolve feature-name conflicts with main
-- **search**: resolve classifier API conflicts with main
-- **search**: resolve conflicts with main
-- **cross-fitting**: preserve sparse types on minimum SciPy
-- **cross-fitting**: resolve conflicts and preserve output containers
-- **cross-fitting**: resolve conflicts and retain missing indicators
-- **cross-fitting**: resolve conflicts and preserve fold encoding
-- **splines**: resolve explicit-knot conflicts with main
-- **cross-fitting**: resolve conflicts and preserve named inputs
-- resolve multi-output target conflicts
-- resolve Polars input conflicts and compatibility
-- resolve PR #110 merge conflicts
-- resolve PR #105 merge conflicts
-- resolve PR #102 merge conflicts
-- **ci**: key virtualenv caches by resolved Python version
-- **preprocessor**: resolve merge conflicts with main
-- **preprocessor**: encode boolean columns as binary categoricals
-- **preprocessor**: route columns to the ColumnTransformer by label
-- **preprocessor**: keep ColumnTransformer step names valid for any label
-- **preprocessor**: accept input_features after fitting on a NumPy array
-- **preprocessor**: match array input by position after a named fit
-- **preprocessor**: keep the internal ColumnTransformer on default output
-- **preprocessor**: resolve output_format='auto' once per fit
-- **output**: preserve input index in set_output pandas container
-- **preprocessor**: keep box-cox finite below the training minimum
-- **logging**: let configure_logging raise the level and defer to hosts
-- **preprocessor**: handle pandas categorical missing values
-- **preprocessor**: keep the missing indicator out of the representation
-- **preprocessor**: keep a block for columns with no observed value at fit
-- **validation**: reject an unknown task instead of using classification
-- **placement**: fill tied-data locations with distinct interior points
-- **placement**: label-encode classification targets for LightGBM
-- **placement**: rank CART splits by impurity decrease before spacing
-- **placement**: return distinct quantile locations on tied data
-- **splines**: keep knots unique and strictly interior on tied data
-- **preprocessor**: accept polars DataFrames as input
-- **feature-maps**: drop the unsupervised relu center at the data maximum
-- **splines**: search the resolved knot window in target-aware placement
-- **splines**: drop absolute clipping thresholds from the M-spline basis
-- **splines**: keep family policy defaults and extrapolate out-of-range rows
-- **splines**: expand a missing value to a NaN row in the B/M/I and thin-plate bases
-- **splines**: ignore y when unsupervised and reject a multi-output target
-- **compose**: pass target_aware to optionally supervised representations
-- **cross-fitting**: pass DataFrames to the wrapped transformer unchanged
-- **splines**: honour explicit knot_locations regardless of output_dim
-- **splines**: evaluate the I-spline basis in closed form
-- **cross-fitting**: keep missing indicators of a wrapped Preprocessor
-- **cross-fitting**: refit only target-aware Preprocessor blocks per fold
-- **cross-fitting**: return transform's output type from fit_transform
-- **search**: default to the classification task for a classifier
-- **search**: pass groups to the splitter and fit params to the estimator
-- **search**: make the search a classifier when it wraps a classifier
-- **transformers**: record and check DataFrame feature names
-- **serialization**: write specs as strict JSON without NaN tokens
-- **preprocessor**: reject NumPy input of the wrong width at transform
+- Schema-v1 specs use strict JSON and preserve fitted configuration, output widths,
+  lineage, and supported penalty summaries. Specs can also round-trip supported object
+  arrays and built-in dtypes. Supported 1.0 specs still load in 1.1, but do not assume
+  a 1.0 reader can load new 1.1 specs. Unsupported estimator state raises a typed error.
+  See the [persistence guidance](docs/core_concepts/reproducibility.md#portable-serialization).
+- Missing indicators no longer enter the numerical basis. They are emitted separately,
+  so refitting an affected pipeline can change its output width. Check fitted names,
+  order, and widths before reusing a trained model with a refitted preprocessor.
 
-### Refactor
+### Fixed
 
-- **compose**: share read-only fitted block layout
+- Cross-fitting preserves named inputs, sparse or dense matrix output, and missing
+  indicators. Only target-aware blocks of a wrapped `Preprocessor` are refitted in
+  each fold. Dictionary output is not supported for out-of-fold assembly.
+- `RepresentationSearchCV` follows the wrapped estimator's classifier API, passes
+  groups and fit parameters through, and validates candidate methods before fitting.
+- Fitted feature names use input labels where available. Named inputs stay aligned at
+  transform time, pandas output preserves the input index, and empty inputs or wrong
+  array widths raise clearer errors. Inspection reports fitted output widths.
+- Spline placement honors explicit knots and handles tied candidates more reliably.
+  Fitting a spline to a single observed value raises instead of producing a degenerate
+  basis. Standalone B-, M-, I-, and thin-plate splines preserve missing rows in their
+  output. M- and I-spline basis evaluation and out-of-range handling were also corrected.
+- Boolean columns use binary categorical encoding, categorical missing values are
+  handled consistently, and all-missing input columns keep an output block.
+- Invalid periods now raise, and Box-Cox output stays finite below the training minimum.
+- Refitting clears the stale-fit marker, and frozen preprocessors reject incompatible
+  output changes.
+
+### Removed
+
+- Python 3.10 support. PreTab 1.1 requires Python 3.11 through 3.13. On Python 3.10,
+  stay on `pretab<1.1` or [upgrade Python](docs/getting_started/installation.md#python-310-migration).
 
 ## v1.0.0 (2026-09-06)
 
