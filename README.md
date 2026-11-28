@@ -453,6 +453,25 @@ register_representation("my_representation", MyRepresentation)
 > [custom representation tutorial](https://pretab.readthedocs.io/en/latest/tutorials/custom_representation.html)
 > for a complete, runnable example.
 
+## Citation
+
+If you use PreTab’s B-spline, M-spline, or I-spline encodings in your research, please cite
+[our study of spline-based numerical encodings for tabular deep learning](https://openreview.net/forum?id=str7wQt9Qc).
+The study also evaluates an adaptive variant of piecewise-linear encoding (PLE). For the
+original PLE method for tabular deep learning, cite
+[Gorishniy et al. (2022)](https://papers.nips.cc/paper_files/paper/2022/hash/9e9f0ffc3d836836ca96cbf8fe14b105-Abstract-Conference.html).
+
+```bibtex
+@article{kumar2026from,
+  title   = {From Uniform to Learned Knots: A Study of Spline-Based Numerical Encodings for Tabular Deep Learning},
+  author  = {Manish Kumar and Anton Frederik Thielmann and Christoph Weisser and Benjamin S{\"a}fken},
+  journal = {Transactions on Machine Learning Research},
+  issn    = {2835-8856},
+  year    = {2026},
+  url     = {https://openreview.net/forum?id=str7wQt9Qc}
+}
+```
+
 ## 📄 License
 
 PreTab is licensed under the MIT License. See [LICENSE](./LICENSE) for details.

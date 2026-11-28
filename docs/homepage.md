@@ -135,3 +135,4 @@ The `Preprocessor` and every transformer.
 - **Source code**: <https://github.com/OpenTabular/PreTab>
 - **PyPI**: <https://pypi.org/project/pretab/>
 - **Issue tracker**: <https://github.com/OpenTabular/PreTab/issues>
+- **Related research:** [From Uniform to Learned Knots: A Study of Spline-Based Numerical Encodings for Tabular Deep Learning](https://openreview.net/forum?id=str7wQt9Qc), _Transactions on Machine Learning Research_, 2026. [BibTeX](https://github.com/OpenTabular/PreTab#citation)
