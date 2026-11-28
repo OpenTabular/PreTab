@@ -7,14 +7,123 @@ This project adheres to [Semantic Versioning](https://semver.org/) and uses
 
 Going forward, this file is updated automatically by `cz bump` on each release.
 
-## Unreleased
+## v1.1.0rc1 (2026-11-28)
 
-### Removed
+### Feat
 
-- Python 3.10 support. PreTab 1.1 requires Python 3.11 to 3.13
-  (`>=3.11,<3.14`), matching DeepTab 2.1. PreTab 1.0.0 is the final release
-  for Python 3.10; install `pretab<1.1` if you cannot upgrade Python. See the
-  [migration guidance](docs/getting_started/installation.md#python-310-migration).
+- **compose**: summarize fitted override settings
+- **compose**: include fitted metadata in specs
+- **compose**: serialize typed penalty values
+- **search**: validate task targets before cross-validation
+- **core**: validate task targets before fitting
+- **config**: add task validation policy parameter
+- **core**: add task target validation helper
+- **spline**: add checksummed penalty summaries
+- **extension**: check typed penalty capabilitie
+- **spline**: expose typed tensor penaltie
+- **spline**: expose typed curvature penalties
+- **spline**: expose typed P-spline penalties
+- **spline**: expose typed difference penalties
+- **spline**: add immutable penalty specifications
+- **compose**: audit grouped widths in budgets and reports
+- **compose**: expose grouped output layout and lineage
+- **compose**: construct ordered feature group pipelines
+- **compose**: validate feature group conflicts before fitting
+- **compose**: add ordered feature group configuration
+- **compose**: declare grouped representation capabilities
+- **config**: enable per-feature one-hot options
+- **config**: report effective per-feature settings
+- **preprocessor**: support structured sklearn configuration
+- **factory**: accept resolved representation configs
+- **config**: resolve per-feature representation settings
+- **config**: validate representation capabilities
+- **config**: add path-aware representation validation
+- **config**: normalize representation configuration inputs
+- **config**: add immutable representation configuration
+- **python**: require Python 3.11
+
+### Fix
+
+- **ci**: resolve output parity and Pyright failures
+- **compose**: reject unsupported estimators in specs
+- **compose**: reject inconsistent spec metadata
+- **compose**: preserve legacy fingerprints across override syntax
+- **compose**: check Polars dependency when restoring specs
+- splines penalty tests
+- **compose**: restore grouped specs and name empty sources
+- **compose**: report missing fitted group sources
+- **serialization**: round-trip typed representation configs
+- **inspection**: report fitted feature dimensions
+- **serialization**: resolve sklearn state typing errors
+- **periodic**: reject invalid periods
+- **preprocessor**: guard frozen output changes
+- **preprocessor**: raise a typed error for input without rows at fit
+- **splines**: reject a feature with a single observed value at fit
+- **preprocessor**: clear the stale mark after a successful fit
+- **search**: validate methods before any candidate is fitted
+- **logging**: clamp verbosity levels outside 0-3
+- **preprocessor**: resolve width-check conflicts with main
+- **serialization**: resolve strict JSON conflicts with main
+- **serialization**: encode object arrays and builtin dtypes in specs
+- **transformers**: resolve feature-name conflicts with main
+- **search**: resolve classifier API conflicts with main
+- **search**: resolve conflicts with main
+- **cross-fitting**: preserve sparse types on minimum SciPy
+- **cross-fitting**: resolve conflicts and preserve output containers
+- **cross-fitting**: resolve conflicts and retain missing indicators
+- **cross-fitting**: resolve conflicts and preserve fold encoding
+- **splines**: resolve explicit-knot conflicts with main
+- **cross-fitting**: resolve conflicts and preserve named inputs
+- resolve multi-output target conflicts
+- resolve Polars input conflicts and compatibility
+- resolve PR #110 merge conflicts
+- resolve PR #105 merge conflicts
+- resolve PR #102 merge conflicts
+- **ci**: key virtualenv caches by resolved Python version
+- **preprocessor**: resolve merge conflicts with main
+- **preprocessor**: encode boolean columns as binary categoricals
+- **preprocessor**: route columns to the ColumnTransformer by label
+- **preprocessor**: keep ColumnTransformer step names valid for any label
+- **preprocessor**: accept input_features after fitting on a NumPy array
+- **preprocessor**: match array input by position after a named fit
+- **preprocessor**: keep the internal ColumnTransformer on default output
+- **preprocessor**: resolve output_format='auto' once per fit
+- **output**: preserve input index in set_output pandas container
+- **preprocessor**: keep box-cox finite below the training minimum
+- **logging**: let configure_logging raise the level and defer to hosts
+- **preprocessor**: handle pandas categorical missing values
+- **preprocessor**: keep the missing indicator out of the representation
+- **preprocessor**: keep a block for columns with no observed value at fit
+- **validation**: reject an unknown task instead of using classification
+- **placement**: fill tied-data locations with distinct interior points
+- **placement**: label-encode classification targets for LightGBM
+- **placement**: rank CART splits by impurity decrease before spacing
+- **placement**: return distinct quantile locations on tied data
+- **splines**: keep knots unique and strictly interior on tied data
+- **preprocessor**: accept polars DataFrames as input
+- **feature-maps**: drop the unsupervised relu center at the data maximum
+- **splines**: search the resolved knot window in target-aware placement
+- **splines**: drop absolute clipping thresholds from the M-spline basis
+- **splines**: keep family policy defaults and extrapolate out-of-range rows
+- **splines**: expand a missing value to a NaN row in the B/M/I and thin-plate bases
+- **splines**: ignore y when unsupervised and reject a multi-output target
+- **compose**: pass target_aware to optionally supervised representations
+- **cross-fitting**: pass DataFrames to the wrapped transformer unchanged
+- **splines**: honour explicit knot_locations regardless of output_dim
+- **splines**: evaluate the I-spline basis in closed form
+- **cross-fitting**: keep missing indicators of a wrapped Preprocessor
+- **cross-fitting**: refit only target-aware Preprocessor blocks per fold
+- **cross-fitting**: return transform's output type from fit_transform
+- **search**: default to the classification task for a classifier
+- **search**: pass groups to the splitter and fit params to the estimator
+- **search**: make the search a classifier when it wraps a classifier
+- **transformers**: record and check DataFrame feature names
+- **serialization**: write specs as strict JSON without NaN tokens
+- **preprocessor**: reject NumPy input of the wrong width at transform
+
+### Refactor
+
+- **compose**: share read-only fitted block layout
 
 ## v1.0.0 (2026-09-06)
 
