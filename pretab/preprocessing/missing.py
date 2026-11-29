@@ -12,7 +12,12 @@ from sklearn.utils.validation import (
 
 
 class _CategoricalMissingNormalizer(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
-    """Normalize object missing markers without changing numeric or sparse inputs."""
+    """Normalize object missing markers without changing numeric or sparse inputs.
+
+    A batch in which every value is missing is returned as an ``object`` array of
+    NaN, whatever its dtype: pandas and polars type an all-missing column as
+    float, which an encoder fitted on string categories cannot compare with them.
+    """
 
     def fit(self, X, y=None):
         validate_data(self, X, skip_check_array=True)
@@ -28,6 +33,11 @@ class _CategoricalMissingNormalizer(OneToOneFeatureMixin, TransformerMixin, Base
             # rejects nonzero fill values and changes OneHotEncoder's input contract.
             return X.copy()
         values = check_array(X, dtype=None, ensure_all_finite=False, copy=True)  # type: ignore[arg-type]
+        if values.dtype.kind != "O" and values.size and pd.isna(values).all():
+            # An all-missing categorical column (e.g. one serving row with an unknown
+            # value) arrives as float NaN; as object NaN it matches the encoder's
+            # missing category whether the categories were strings or numbers.
+            values = values.astype(object)
         if values.dtype.kind == "O":
             return np.where(pd.isna(values), np.nan, values)
         return X.copy() if isinstance(X, pd.DataFrame) else values

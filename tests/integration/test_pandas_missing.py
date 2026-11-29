@@ -150,3 +150,54 @@ def test_propagate_none_retains_raw_marker(marker, return_array):
     else:
         assert np.isnan(result[1, 0])
     pd.testing.assert_frame_equal(frame, original)
+
+
+_UNIMPUTED_OPTIONS = [
+    {"missing_policy": "propagate"},
+    {"categorical_imputation": None},
+    {"categorical_imputation": None, "add_missing_indicator": True},
+    {"missing_policy": "separate_state"},
+]
+
+
+@pytest.mark.parametrize("categorical_method", ["one-hot", "int"])
+@pytest.mark.parametrize("missing_options", _UNIMPUTED_OPTIONS)
+def test_all_missing_categorical_batch_matches_object_nan(categorical_method, missing_options):
+    """pandas types an all-missing column as float64, so one serving row with an
+    unknown category crashed the one-hot encoder fitted on string categories."""
+    pre = Preprocessor(numerical_method="minmax", categorical_method=categorical_method, **missing_options)
+    pre.fit(_frame())
+    row = pd.DataFrame({"x": [0.3], "c": [np.nan]})
+    assert row["c"].dtype == np.float64
+
+    expected = pre.transform(row.astype({"c": object}), return_array=True)
+    np.testing.assert_array_equal(pre.transform(row, return_array=True), expected)
+
+
+@pytest.mark.parametrize("with_missing_category", [True, False])
+@pytest.mark.parametrize("categories", ["strings", "integers"])
+def test_all_missing_one_hot_batch_encodes_as_missing_or_unknown(with_missing_category, categories):
+    codes = [3, 1, 2, 3, 2, 3] if categories == "integers" else ["a", "b", "c", "a", "c", "a"]
+    frame = pd.DataFrame({"x": [0.1, 0.4, 0.2, 0.9, 0.5, 0.7], "c": pd.Series(codes, dtype=object)})
+    if with_missing_category:
+        frame.loc[1, "c"] = np.nan
+    pre = Preprocessor(
+        numerical_method="minmax", categorical_method="one-hot", missing_policy="propagate", cat_cutoff=10
+    ).fit(frame)
+    names = list(pre.get_feature_names_out())
+
+    out = pre.transform(pd.DataFrame({"x": [0.3, 0.6], "c": [np.nan, np.nan]}), return_array=True)
+
+    category_columns = [i for i, name in enumerate(names) if name.startswith("cat_c_")]
+    expected = [1.0 if names[i] == "cat_c_nan" else 0.0 for i in category_columns]
+    np.testing.assert_array_equal(out[:, category_columns], [expected, expected])
+
+
+def test_all_missing_polars_column_is_encoded_like_pandas():
+    pl = pytest.importorskip("polars")
+    pre = Preprocessor(numerical_method="minmax", categorical_method="one-hot", missing_policy="propagate")
+    pre.fit(_frame())
+    row = pl.DataFrame({"x": [0.3], "c": [None]})
+
+    expected = pre.transform(pd.DataFrame({"x": [0.3], "c": pd.Series([np.nan], dtype=object)}), return_array=True)
+    np.testing.assert_array_equal(pre.transform(row, return_array=True), expected)
