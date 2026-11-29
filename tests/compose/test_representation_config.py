@@ -8,6 +8,8 @@ from dataclasses import FrozenInstanceError, is_dataclass, replace
 from types import MappingProxyType
 from typing import Any, cast
 
+import numpy as np
+import pandas as pd
 import pytest
 from sklearn.base import clone
 
@@ -568,3 +570,71 @@ def test_capability_validation_does_not_check_unselected_optional_dependencies(m
 
     monkeypatch.setattr("pretab.core.dependencies.importlib.util.find_spec", unexpected)
     assert _normalize_representation_config("rbf", is_numerical=True).target_aware is UNSET
+
+
+_NUMPY_SETTINGS = [
+    ({"output_dim": np.int64(5)}, {"output_dim": 5}),
+    ({"random_state": np.int64(3)}, {"random_state": 3}),
+    ({"degree": np.int32(2)}, {"degree": 2}),
+    (
+        {"target_aware": np.bool_(False), "placement_strategy": np.str_("uniform"), "numerical_method": "minmax"},
+        {"target_aware": False, "placement_strategy": "uniform", "numerical_method": "minmax"},
+    ),
+    (
+        {"adaptive": np.bool_(True), "min_output_dim": np.int64(4), "max_output_dim": np.int64(9)},
+        {"adaptive": True, "min_output_dim": 4, "max_output_dim": 9},
+    ),
+]
+
+
+@pytest.mark.parametrize(("numpy_settings", "python_settings"), _NUMPY_SETTINGS)
+@pytest.mark.parametrize("override", ["rbf", "bspline", "value"])
+def test_numpy_scalar_settings_are_inherited_by_overrides(numpy_settings, python_settings, override):
+    """A NumPy scalar setting (e.g. from a GridSearchCV grid) failed the builtin-only
+    RepresentationConfig check as soon as a per-feature override inherited it."""
+    rng = np.random.default_rng(1)
+    frame = pd.DataFrame({"x": rng.uniform(0.5, 3, 120), "z": rng.normal(size=120)})
+    target = np.sin(2 * frame["x"].to_numpy()) + rng.normal(scale=0.1, size=120)
+    requested = RepresentationConfig("rbf") if override == "value" else override
+
+    from_numpy = Preprocessor(feature_preprocessing={"x": requested}, **numpy_settings).fit(frame, target)
+    from_python = Preprocessor(feature_preprocessing={"x": requested}, **python_settings).fit(frame, target)
+
+    np.testing.assert_array_equal(
+        from_numpy.transform(frame, return_array=True), from_python.transform(frame, return_array=True)
+    )
+    assert from_numpy.get_resolved_config() == from_python.get_resolved_config()
+    json.dumps(from_numpy.to_spec(), allow_nan=False)
+
+
+def test_numpy_scalar_settings_are_inherited_by_feature_groups():
+    rng = np.random.default_rng(2)
+    frame = pd.DataFrame({"x": rng.normal(size=80), "z": rng.normal(size=80)})
+    group = FeatureGroup("pair", ["x", "z"], RepresentationConfig("tensorspline", output_dim=4))
+
+    from_numpy = Preprocessor(feature_groups=[group], degree=cast(Any, np.int64(2)), random_state=np.int64(0)).fit(
+        frame
+    )
+    from_python = Preprocessor(feature_groups=[group], degree=2, random_state=0).fit(frame)
+
+    np.testing.assert_array_equal(from_numpy.transform(frame), from_python.transform(frame))
+
+
+def test_grid_search_over_numpy_output_dims_with_an_override():
+    from sklearn.linear_model import Ridge
+    from sklearn.model_selection import GridSearchCV
+    from sklearn.pipeline import Pipeline
+
+    rng = np.random.default_rng(3)
+    frame = pd.DataFrame({"x": rng.uniform(0, 3, 90), "z": rng.normal(size=90)})
+    target = np.sin(2 * frame["x"].to_numpy()) + rng.normal(scale=0.1, size=90)
+    processor = Preprocessor(
+        numerical_method="rbf", feature_preprocessing={"z": "bspline"}, target_aware=False, placement_strategy="uniform"
+    )
+    search = GridSearchCV(
+        Pipeline([("pre", processor), ("model", Ridge())]), {"pre__output_dim": np.arange(4, 8, 3)}, cv=2
+    )
+    search.set_params(error_score="raise")
+    search.fit(frame, target)
+
+    assert search.best_params_["pre__output_dim"] in (4, 7)
