@@ -69,7 +69,8 @@ class BaseSplineTransformer(BasePreTabTransformer):
     knot_locations : ndarray or None, default=None
         Explicit internal knot locations applied to every feature. Takes priority
         over ``target_aware`` placement and the automatic strategy, and overrides
-        ``output_dim`` and the adaptive bounds. Repeated knots are merged; knots
+        ``output_dim`` and the adaptive bounds. ``y`` is then not used, even with
+        ``target_aware=True``, so the fit is not reported as target-aware. Repeated knots are merged; knots
         on or outside a feature's fitted range are dropped for that feature with
         a :class:`~pretab.exceptions.DataWarning`, without adding replacements.
         A feature with ``K`` retained unique interior knots gets
@@ -209,6 +210,16 @@ class BaseSplineTransformer(BasePreTabTransformer):
         self.policy = policy
 
     _selector_spline_type: ClassVar[Literal["bspline", "mspline", "ispline"]] = "bspline"
+
+    @property
+    def is_supervised(self) -> bool:
+        """Whether this transformer consumes ``y`` given its configuration.
+
+        Explicit ``knot_locations`` take priority over target-aware placement, so
+        no selector reads ``y`` then: the fit emits no leakage warning and
+        ``uses_target_`` (and the representation spec) report ``False``.
+        """
+        return bool(self.target_aware) and self.knot_locations is None
 
     def _basis_to_knots(self, n_basis: int) -> int:
         """Convert a basis-function count to the number of internal knots."""

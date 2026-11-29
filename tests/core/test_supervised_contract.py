@@ -17,6 +17,8 @@ from pretab.compose.registry import get_spec
 from pretab.core.supervised import in_controlled_context, warn_target_leakage
 from pretab.transformers import (
     BSplineTransformer,
+    ISplineTransformer,
+    MSplineTransformer,
     PLETransformer,
     RBFExpansionTransformer,
 )
@@ -127,3 +129,29 @@ def test_warn_helper_ignores_unsupervised(data):
     with warnings.catch_warnings():
         warnings.simplefilter("error", LeakageWarning)
         warn_target_leakage(est, y)
+
+
+@pytest.mark.parametrize("cls", [BSplineTransformer, MSplineTransformer, ISplineTransformer])
+def test_explicit_knot_locations_are_not_target_aware(cls, data):
+    """Explicit knots bypass the target-aware selector, so y is never read; the fit
+    still warned about leakage and reported uses_target_=True."""
+    X, y = data
+    knots = np.quantile(X[:, 0], [0.25, 0.5, 0.75])
+    transformer = cls(knot_locations=knots, target_aware=True, placement_strategy="cart")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", LeakageWarning)
+        transformer.fit(X, y)
+
+    assert transformer.is_supervised is False
+    assert transformer.uses_target_ is False
+    assert transformer.get_representation_spec().uses_target is False
+    unrelated = cls(knot_locations=knots, target_aware=True, placement_strategy="cart").fit(X, -y)
+    np.testing.assert_array_equal(transformer.transform(X), unrelated.transform(X))
+
+
+def test_target_aware_spline_without_knots_stays_supervised(data):
+    X, y = data
+    transformer = BSplineTransformer(target_aware=True, placement_strategy="cart")
+    with pytest.warns(LeakageWarning):
+        transformer.fit(X, y)
+    assert transformer.uses_target_ is True
