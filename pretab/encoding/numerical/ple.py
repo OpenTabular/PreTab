@@ -16,7 +16,7 @@ from ...core.adaptive import AdaptiveResolutionMixin
 from ...core.parameters import UNSET, AliasResolverMixin, validate_task
 from ...core.representation import RepresentationSpecMixin
 from ...core.supervised import warn_target_leakage
-from ...core.validation import resolve_input_features, single_target
+from ...core.validation import reject_non_finite, resolve_input_features, single_target
 from ...exceptions import (
     IncompatibleParamsError,
     InvalidParamError,
@@ -180,8 +180,9 @@ class PLETransformer(
             X,
             dtype=np.float64,  # type: ignore
             ensure_2d=True,
-            ensure_all_finite=True,  # type: ignore
+            ensure_all_finite=False,  # type: ignore
         )
+        reject_non_finite(X, allow_nan=False, estimator=self)
         y = single_target(
             y,
             type(self).__name__,
@@ -254,8 +255,9 @@ class PLETransformer(
             X,
             dtype=np.float64,  # type: ignore
             ensure_2d=True,
-            ensure_all_finite=True,  # type: ignore
+            ensure_all_finite=False,  # type: ignore
         )
+        reject_non_finite(X, allow_nan=False, estimator=self)
 
         if X.shape[1] != self.n_features_in_:
             raise PretabDataError(
