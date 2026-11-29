@@ -195,6 +195,34 @@ def test_invalid_cat_cutoff_type_raises():
         detect_column_types(df, cat_cutoff="bad", treat_all_integers_as_numerical=False)
 
 
+@pytest.mark.parametrize(
+    "cat_cutoff, expected_categorical",
+    [
+        (np.int64(4), ["x"]),
+        (np.int32(2), []),
+        (np.uint8(4), ["x"]),
+        (np.float32(0.6), ["x"]),
+        (np.float16(0.4), []),
+    ],
+    ids=["int64-count", "int32-count", "uint8-count", "float32-ratio", "float16-ratio"],
+)
+def test_numpy_scalar_cutoffs_follow_their_python_counterparts(cat_cutoff, expected_categorical):
+    """np.int64 (e.g. from np.arange in a parameter grid) was rejected as neither
+    a float nor an int; NumPy integers count values and NumPy floats are ratios."""
+    df = pd.DataFrame({"x": [1, 2, 3, 1, 2, 3]})  # 3 unique of 6 -> ratio 0.5
+    _, categorical = detect_column_types(df, cat_cutoff=cat_cutoff, treat_all_integers_as_numerical=False)
+    assert categorical == expected_categorical
+
+
+@pytest.mark.parametrize("cat_cutoff", [True, np.bool_(False), None])
+def test_non_numeric_cat_cutoff_raises_even_without_integer_columns(cat_cutoff):
+    """A boolean was silently read as the count 1 or 0; validation no longer
+    depends on the frame containing an integer column."""
+    df = pd.DataFrame({"f": [0.5, 1.5, 2.5]})
+    with pytest.raises(InvalidParamError, match="cat_cutoff"):
+        detect_column_types(df, cat_cutoff=cat_cutoff, treat_all_integers_as_numerical=False)
+
+
 @pytest.mark.parametrize("cat_cutoff", [0.03, 5])
 def test_detect_column_types_rejects_input_without_rows(cat_cutoff):
     """The unique-ratio cutoff divides by the row count; 0 rows raised ZeroDivisionError."""
