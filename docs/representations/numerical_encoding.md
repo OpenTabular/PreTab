@@ -43,6 +43,8 @@ bins become output columns:
 `"soft"`
 : A soft assignment that spreads each value across neighbouring bins, so the boundaries are not
 hard. It emits one column per fitted bin, like `"onehot"`, but with fractional memberships.
+Memberships are weighted by the distance to each bin's center, so explicit edges for `"soft"`
+must be finite. `"ordinal"` and `"onehot"` also accept `-inf` and `inf` as outer edges.
 
 Edge placement follows `placement_strategy`: `"uniform"` for equal-width bins, `"quantile"`
 for equal-frequency bins. See

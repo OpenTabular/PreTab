@@ -31,7 +31,10 @@ class NumericBinningTransformer(RepresentationSpecMixin, AliasResolverMixin, Tra
         (``placement_strategy`` is then ignored). ``output_dim`` is the number of
         *bins*, not the number of output columns: with ``encode="ordinal"`` each
         feature emits a single column, whereas ``encode="onehot"`` /
-        ``encode="soft"`` emit one column per bin.
+        ``encode="soft"`` emit one column per bin. Explicit edges must not be
+        NaN. ``-inf`` / ``inf`` outer edges give open-ended outer bins for
+        ``encode="ordinal"`` and ``encode="onehot"``; ``encode="soft"`` needs
+        finite edges, because an open-ended bin has no center.
     encode : {"ordinal", "onehot", "soft"}, default="ordinal"
         How to represent the bin assignment:
 
@@ -147,6 +150,15 @@ class NumericBinningTransformer(RepresentationSpecMixin, AliasResolverMixin, Tra
             edges = np.asarray(bins_spec, dtype=np.float64).ravel()
             if edges.size < 2:
                 raise InvalidParamError("Explicit bin edges must contain at least two values.")
+            if np.isnan(edges).any():
+                raise InvalidParamError(f"Explicit bin edges must not contain NaN; got {edges.tolist()}.")
+            if self.encode == "soft" and not np.isfinite(edges).all():
+                raise InvalidParamError(
+                    "encode='soft' needs finite bin edges: it weights each value by its distance to "
+                    f"the bin centers, and an open-ended bin has no center; got {edges.tolist()}. Use "
+                    "finite outer edges instead. Values beyond them get full membership of the "
+                    "outer bin."
+                )
         edges = np.unique(edges)  # sorted + de-duplicated
         if edges.size < 2:
             # Constant feature (or fully-tied quantiles): fall back to one bin.
@@ -167,6 +179,14 @@ class NumericBinningTransformer(RepresentationSpecMixin, AliasResolverMixin, Tra
         -------
         self : object
             Fitted transformer.
+
+        Raises
+        ------
+        InvalidParamError
+            If ``encode`` or ``placement_strategy`` is not recognized, if
+            ``output_dim`` is missing or not a positive bin count, or if explicit
+            edges have fewer than two values, contain NaN, or are infinite with
+            ``encode="soft"``.
         """
         X = self._check_array(X, reset=True)
         if X.shape[0] <= 2:
