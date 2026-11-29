@@ -34,15 +34,15 @@ multi-output `y` of shape `(n_samples, k)` with `k > 1` raises `IncompatiblePara
 `ple` and for an `optional` method with `target_aware=True`; a column vector of shape
 `(n_samples, 1)` counts as a single target. With `target_aware=False` the `optional` methods
 ignore `y`, so they also fit inside a multi-output pipeline. Explicit spline
-`knot_locations` also ignore `y`, because no target-aware selector runs: such a fit reports
-`uses_target_ == False` and emits no `LeakageWarning`, even with `target_aware=True`.
+`knot_locations` also ignore `y`, because no target-aware selector runs.
 
 ## The fitted-usage flag
 
 After fitting, a transformer reports whether it actually consumed the target through
 `uses_target_`. This is the ground truth for an individual fit, and it flows into the
 [`RepresentationSpec`](outputs_and_inspection.md) so a serialized representation records
-whether it was supervised.
+whether it was supervised. A B/M/I spline with explicit `knot_locations` reports `False` and
+emits no `LeakageWarning`, even with `target_aware=True`, because no selector reads `y`.
 
 ```python
 X = [[0.0], [1.0], [2.0]]
