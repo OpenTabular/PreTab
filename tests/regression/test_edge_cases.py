@@ -136,3 +136,27 @@ def test_fit_on_input_without_rows_is_a_value_error():
     """scikit-learn's convention for empty training data."""
     with pytest.raises(ValueError, match="0 rows"):
         Preprocessor().fit_transform(pd.DataFrame({"x": pd.Series([], dtype=float)}), [])
+
+
+# --- input without columns -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "X",
+    [pd.DataFrame(index=range(5)), np.empty((5, 0)), [[], [], [], [], []]],
+    ids=["dataframe", "ndarray", "rows"],
+)
+def test_fit_on_input_without_columns_raises_typed_error(X):
+    """A 0-column fit succeeded, and the 'fitted' preprocessor then failed in block
+    output and lineage because its ColumnTransformer had no output layout."""
+    pre = Preprocessor()
+    with pytest.raises(EmptyDataError, match=r"Preprocessor needs at least one feature, but X has 0 columns"):
+        pre.fit(X)
+    assert pre.lifecycle_state_ == "UNFITTED"
+    assert not hasattr(pre, "column_transformer_")
+
+
+def test_fit_on_input_without_columns_is_a_value_error():
+    """scikit-learn's check_estimators_empty_data_messages expects a ValueError."""
+    with pytest.raises(ValueError, match="0 columns"):
+        Preprocessor().fit_transform(np.empty((3, 0)), np.zeros(3))

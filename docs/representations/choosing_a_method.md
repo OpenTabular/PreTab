@@ -127,6 +127,8 @@ PreTab is explicit about degenerate inputs rather than failing silently.
 - **Input without rows at fit**: `Preprocessor.fit` raises `EmptyDataError` (a
   `PretabDataError`, and so a `ValueError`): a column's kind is detected from its values, so
   nothing can be fitted without a sample.
+- **Input without columns at fit**: `Preprocessor.fit` raises the same `EmptyDataError`, for
+  example when every column was dropped upstream: there is no feature to represent.
 
 ## Non-goals
 

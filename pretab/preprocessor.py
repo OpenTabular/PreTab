@@ -59,6 +59,7 @@ from .core.validation import _check_task_target_once, _validate_task_validation
 from .exceptions import (
     ConfigWarning,
     DataWarning,
+    EmptyDataError,
     FrozenRepresentationError,
     IncompatibleParamsError,
     OutputBudgetError,
@@ -596,8 +597,8 @@ class Preprocessor(TransformerMixin, BaseEstimator):
             form (e.g. ``1`` and ``"1"``): every column is routed by the string form of
             its label, so such columns could not be told apart.
         EmptyDataError
-            If ``X`` has columns but no rows (a subclass of ``PretabDataError`` and
-            ``ValueError``).
+            If ``X`` has columns but no rows, or no columns at all (a subclass of
+            ``PretabDataError`` and ``ValueError``).
 
         Warns
         -----
@@ -632,6 +633,13 @@ class Preprocessor(TransformerMixin, BaseEstimator):
 
         fitted_on_array = not has_column_labels(X)
         X = to_dataframe(X)
+        if X.shape[1] == 0:
+            # A ColumnTransformer without columns fits, but has no output layout to
+            # slice into blocks or lineage, so the "fitted" object fails later.
+            raise EmptyDataError(
+                f"{type(self).__name__} needs at least one feature, but X has 0 columns (shape {X.shape}).\n"
+                "Fix: pass data with at least one column."
+            )
 
         self._validate_feature_overrides(X)
 
