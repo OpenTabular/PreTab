@@ -23,6 +23,9 @@ t.transform(np.array([["unseen"]])).ravel()
 ```
 
 Unseen categories at transform time map to a reserved slot (code `0`) rather than raising.
+Codes follow the sorted order of the categories. A column that mixes types which cannot be
+compared, such as integer codes and strings in one object column, is ordered by type name and
+then naturally within each type.
 
 ```{note}
 Integer encoding imposes an order on the codes. Feed it to models that treat the code as an
