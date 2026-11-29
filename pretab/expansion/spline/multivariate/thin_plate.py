@@ -85,6 +85,9 @@ class ThinPlateSplineTransformer(SplineBasisMixin, TransformerMixin, BaseEstimat
       ``d>=3``.
     - The construction follows the thin-plate spline theory of Wahba [1]_ and the
       low-rank thin-plate regression spline of Wood [2]_.
+    - Missing values (NaN) are allowed. ``fit`` chooses the landmarks from the
+      rows without a missing value, and ``transform`` returns an all-NaN row for
+      a row with a missing coordinate (a leading bias column stays ``1``).
 
     References
     ----------
@@ -146,6 +149,30 @@ class ThinPlateSplineTransformer(SplineBasisMixin, TransformerMixin, BaseEstimat
         return X[idx]
 
     def fit(self, X, y=None):
+        """Choose the landmarks and build the reduced thin-plate basis.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training data. Rows with a missing value (NaN) are skipped when the
+            landmarks are chosen.
+        y : Ignored
+            Not used, present for API consistency by convention.
+
+        Returns
+        -------
+        self : object
+            Fitted transformer.
+
+        Raises
+        ------
+        InvalidParamError
+            If ``n_components``, ``landmark_strategy`` or ``rank_strategy`` is
+            invalid.
+        InsufficientSamplesError
+            If fewer than ``n_components + n_features + 1`` rows have no missing
+            value.
+        """
         X = self._validate_allow_nan(X, reset=True)
 
         if not isinstance(self.n_components, (int, np.integer)) or self.n_components < 1:
@@ -159,14 +186,20 @@ class ThinPlateSplineTransformer(SplineBasisMixin, TransformerMixin, BaseEstimat
 
         n, d = X.shape
         n_landmarks = self.n_components + d + 1
-        if n < n_landmarks:
+        # The landmarks define the whole basis, so they come from complete rows only:
+        # k-means rejects NaN, and a NaN landmark would make every output NaN.
+        complete = ~np.isnan(X).any(axis=1)
+        X_complete = X if complete.all() else X[complete]
+        n_complete = X_complete.shape[0]
+        if n_complete < n_landmarks:
+            detail = "" if n_complete == n else f" without a missing value ({n - n_complete} of {n} rows have one)"
             raise InsufficientSamplesError(
                 f"ThinPlateSplineTransformer with n_components={self.n_components} on {d} feature(s) "
-                f"needs at least {n_landmarks} samples; got {n}."
+                f"needs at least {n_landmarks} samples{detail}; got {n_complete}."
             )
 
         rng = check_random_state(self.random_state)
-        C = np.asarray(self._select_landmarks(X, n_landmarks, rng), dtype=float)
+        C = np.asarray(self._select_landmarks(X_complete, n_landmarks, rng), dtype=float)
         length = C.shape[0]
         self.landmarks_ = C
 
@@ -200,6 +233,19 @@ class ThinPlateSplineTransformer(SplineBasisMixin, TransformerMixin, BaseEstimat
         return self
 
     def transform(self, X):
+        """Expand ``X`` into the fitted thin-plate basis.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Data to transform.
+
+        Returns
+        -------
+        X_tps : ndarray of shape (n_samples, total_output_dim_)
+            The basis values. A row with a missing coordinate is NaN in every
+            basis column; a leading bias column stays ``1``.
+        """
         check_is_fitted(self, "components_")
         X = self._validate_allow_nan(X, reset=False)
         K_new = self._tps_kernel(cdist(X, self.landmarks_), self.d_)
