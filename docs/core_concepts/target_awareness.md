@@ -90,7 +90,9 @@ otherwise it uses a fresh row index.
 configured with `output_structure="blocks"` raises `IncompatibleParamsError`; use
 `output_structure="matrix"` instead.
 Each fold must return a 2D output with one row per held-out sample, a fixed width, and, for
-DataFrames, the same column labels in the same order as the all-data fit.
+DataFrames, the same column labels in the same order as the all-data fit. A wrapped estimator
+that cannot name its output, such as a `Pipeline` with a `FunctionTransformer` step, is
+compared with the first fold instead.
 
 `output_format="dense"` makes block values dense; it does not turn a block dictionary into
 a matrix. DeepTab's preprocessing factory requests dense blocks, so a preprocessor built by
