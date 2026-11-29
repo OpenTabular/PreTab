@@ -136,6 +136,9 @@ Use `task_validation` to catch a clear mismatch before fitting the target-aware 
 - `"raise"` stops the fit with `InvalidParamError`. Use it when a clear mismatch should
   fail the pipeline.
 
+The check reads a NumPy array, a list, a pandas Series or DataFrame column, or a polars
+Series. It skips targets it cannot classify unambiguously, such as ones with missing values.
+
 For example, a classifier for sale status should receive class labels, not sale prices:
 
 ```python
