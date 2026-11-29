@@ -330,6 +330,34 @@ def test_fingerprint_stable_across_processes(frame, target):
     assert first == _fit(frame, target).fingerprint_
 
 
+@pytest.mark.parametrize(
+    ("dtype", "expected"), [(None, None), (np.float32, "float32"), (float, "float64"), ("float32", "float32")]
+)
+def test_reproducibility_report_names_the_output_dtype(frame, target, dtype, expected):
+    """The report stored str(dtype), e.g. "<class 'numpy.float32'>", which also changed
+    after a spec round trip (a spec stores the numpy dtype) while the fingerprint did not."""
+    import json
+
+    p = Preprocessor(numerical_method="minmax", dtype=dtype).fit(frame, target)
+    restored = Preprocessor.from_spec(json.loads(json.dumps(p.to_spec())))
+    assert p.reproducibility_report()["dtype"] == expected
+    assert restored.reproducibility_report() == p.reproducibility_report()
+
+
+def test_reproducibility_report_gives_the_resolved_output_format(frame, target):
+    p = Preprocessor(numerical_method="minmax", categorical_method="one-hot", output_format="auto").fit(frame, target)
+    assert p.reproducibility_report()["output_format"] == p.output_format_ != "auto"
+
+
+def test_reproducibility_report_is_json_serializable_with_a_numpy_seed(frame, target):
+    import json
+
+    report = Preprocessor(numerical_method="rbf", random_state=np.int64(3)).fit(frame, target).reproducibility_report()
+    assert report["random_state"] == 3
+    assert type(report["random_state"]) is int
+    json.dumps(report, allow_nan=False)
+
+
 def test_reproducibility_report_contents(frame, target):
     p = _fit(frame, target)
     report = p.reproducibility_report()
