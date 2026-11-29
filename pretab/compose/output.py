@@ -148,8 +148,27 @@ def _require_polars():
     return pl
 
 
+def _infer_numeric_block(block: np.ndarray) -> np.ndarray:
+    """Return an ``object`` block as a numeric array when every column holds numbers.
+
+    The stacked output is a single ``object`` array as soon as one block passes raw
+    categories through (e.g. ``categorical_method="none"``), which would make every
+    numeric block ``object`` too. A block that still holds strings is returned as is.
+    """
+    if block.dtype != object:
+        return block
+    inferred = pd.DataFrame(block).infer_objects()
+    if all(dtype.kind in "biuf" for dtype in inferred.dtypes):
+        return inferred.to_numpy()
+    return block
+
+
 def to_dataframe_output(array, columns, container, *, index=None):
     """Wrap a dense stacked array in a pandas or polars DataFrame.
+
+    Each column gets its own dtype, as in scikit-learn's ``ColumnTransformer``: when
+    the stacked array is ``object`` (raw categories passed through next to numeric
+    blocks), the numeric columns are re-inferred instead of staying ``object``.
 
     Parameters
     ----------
@@ -175,10 +194,12 @@ def to_dataframe_output(array, columns, container, *, index=None):
     if sp.issparse(array):
         array = array.toarray()
     if container == "pandas":
-        import pandas as pd
-
-        return pd.DataFrame(array, index=index, columns=pd.Index(columns))
+        frame = pd.DataFrame(array, index=index, columns=pd.Index(columns))
+        return frame.infer_objects() if array.dtype == object else frame
     pl = _require_polars()
+    if array.dtype == object:
+        inferred = pd.DataFrame(array, columns=pd.Index(columns)).infer_objects()
+        return pl.DataFrame({column: inferred[column].to_numpy() for column in columns})
     return pl.from_numpy(array, schema=columns)
 
 
@@ -187,7 +208,9 @@ def build_output_dict(transformed, slices, *, as_sparse=False) -> dict:
 
     ``slices`` is an ordered iterable of ``(name, start, width)`` describing each
     transformer's contiguous span in the stacked output. When ``as_sparse`` is
-    True each block is returned as a SciPy CSR matrix.
+    True each block is returned as a SciPy CSR matrix. A dense numeric block of an
+    ``object`` stacked array (raw categories passed through in another block) is
+    returned with its numeric dtype.
     """
     result = {}
     for name, start, width in slices:
@@ -195,7 +218,7 @@ def build_output_dict(transformed, slices, *, as_sparse=False) -> dict:
         if as_sparse:
             result[name] = block.tocsr(copy=False) if sp.issparse(block) else sp.csr_matrix(block)
         else:
-            result[name] = block.toarray() if sp.issparse(block) else block
+            result[name] = block.toarray() if sp.issparse(block) else _infer_numeric_block(block)
     return result
 
 

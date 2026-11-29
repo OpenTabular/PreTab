@@ -556,3 +556,60 @@ def test_global_polars_output_config_is_honoured(mixed_frame, fit_before_config)
     assert isinstance(out, pl.DataFrame)
     assert out.columns == list(pre.get_feature_names_out())  # type: ignore
     np.testing.assert_allclose(np.asarray(out), expected)
+
+
+def _passthrough_frame():
+    return pd.DataFrame({"age": [21.0, 35.0, 48.0, 52.0, 60.0], "city": ["Oslo", "Lima", "Oslo", "Perth", "Lima"]})
+
+
+def _passthrough_processor(**kwargs):
+    return Preprocessor(
+        numerical_method="bspline",
+        output_dim=5,
+        target_aware=False,
+        placement_strategy="uniform",
+        categorical_method="none",
+        **kwargs,
+    )
+
+
+def test_pandas_output_keeps_numeric_dtypes_next_to_passed_through_categories():
+    """The stacked array is object as soon as raw categories pass through, and every
+    pandas column was object too: select_dtypes("number") found nothing."""
+    frame = _passthrough_frame()
+    pre = _passthrough_processor().fit(frame)
+    out = pre.set_output(transform="pandas").transform(frame)
+
+    numeric = [name for name in out.columns if name.startswith("num_")]
+    assert list(out.select_dtypes("number").columns) == numeric
+    assert out["cat_city"].dtype == object
+    assert out["cat_city"].tolist() == frame["city"].tolist()
+    expected = pre.set_output(transform="default").transform(frame, return_array=True)
+    np.testing.assert_allclose(out[numeric].to_numpy(), expected[:, : len(numeric)].astype(float))
+
+
+def test_polars_output_keeps_numeric_dtypes_next_to_passed_through_categories():
+    pl = pytest.importorskip("polars")
+    frame = _passthrough_frame()
+    out = _passthrough_processor().fit(frame).set_output(transform="polars").transform(frame)
+
+    assert all(out.schema[name] == pl.Float64 for name in out.columns if name.startswith("num_"))
+    assert out.schema["cat_city"] == pl.String
+    assert out["num_age_bs0"].mean() is not None
+
+
+def test_dense_blocks_keep_numeric_dtypes_next_to_passed_through_categories():
+    frame = _passthrough_frame()
+    blocks = _passthrough_processor(output_structure="blocks").fit(frame).transform(frame)
+
+    assert blocks["num_age"].dtype == np.float64
+    assert blocks["cat_city"].dtype == object
+
+
+@pytest.mark.parametrize("dtype", [None, np.float32])
+def test_numeric_outputs_keep_their_dtype(dtype):
+    frame = _passthrough_frame()[["age"]]
+    pre = _passthrough_processor(dtype=dtype, output_structure="blocks").fit(frame)
+    expected = np.dtype(dtype or np.float64)
+    assert pre.transform(frame)["num_age"].dtype == expected
+    assert set(pre.set_output(transform="pandas").transform(frame).dtypes) == {expected}
