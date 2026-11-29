@@ -9,6 +9,10 @@ from pretab.transformers import (
     ISplineTransformer,
     MSplineTransformer,
     NaturalCubicSplineTransformer,
+    RBFExpansionTransformer,
+    ReLUExpansionTransformer,
+    SigmoidExpansionTransformer,
+    TanhExpansionTransformer,
 )
 
 
@@ -549,3 +553,44 @@ def test_explicit_knots_size_metadata_penalties_and_missing_blocks_per_feature(c
             np.testing.assert_array_equal(missing_out[:, offset], 1.0)
             np.testing.assert_array_equal(penalty[0], 0.0)
         offset += size
+
+
+_TARGET_AWARE = {
+    "bspline": lambda **kw: BSplineTransformer(output_dim=5, **kw),
+    "mspline": lambda **kw: MSplineTransformer(output_dim=5, **kw),
+    "ispline": lambda **kw: ISplineTransformer(output_dim=5, **kw),
+    "naturalspline": lambda **kw: NaturalCubicSplineTransformer(output_dim=5, **kw),
+    "cubicspline": lambda **kw: CubicRegressionSplineTransformer(output_dim=5, **kw),
+    "rbf": lambda **kw: RBFExpansionTransformer(output_dim=5, **kw),
+    "relu": lambda **kw: ReLUExpansionTransformer(output_dim=5, **kw),
+    "sigmoid": lambda **kw: SigmoidExpansionTransformer(output_dim=5, **kw),
+    "tanh": lambda **kw: TanhExpansionTransformer(output_dim=5, **kw),
+}
+
+
+@pytest.mark.parametrize("family", list(_TARGET_AWARE))
+@pytest.mark.parametrize("n_targets", [60, 120])
+def test_target_aware_fit_rejects_a_target_of_another_length(family, n_targets):
+    """A y of the wrong length failed with a raw IndexError (B/M/I) or a NumPy broadcast
+    ValueError naming no estimator; PLE already raised PretabDataError."""
+    from pretab.exceptions import PretabDataError
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(100, 1))
+    y = rng.normal(size=n_targets)
+    transformer = _TARGET_AWARE[family](target_aware=True, placement_strategy="cart")
+    with pytest.raises(PretabDataError, match=rf"{type(transformer).__name__}: X and y must have same length"):
+        transformer.fit(X, y)
+
+
+@pytest.mark.parametrize("family", list(_TARGET_AWARE))
+def test_unsupervised_fit_ignores_the_length_of_y(family):
+    """Only the target-aware selector reads y; with a missing value the natural and
+    cubic-regression splines still aligned an unused y and raised IndexError."""
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(100, 1))
+    X[3, 0] = np.nan
+    reference = _TARGET_AWARE[family](target_aware=False, placement_strategy="uniform").fit(X)
+    fitted = _TARGET_AWARE[family](target_aware=False, placement_strategy="uniform").fit(X, rng.normal(size=60))
+    probe = np.linspace(-1.0, 1.0, 7).reshape(-1, 1)
+    np.testing.assert_array_equal(fitted.transform(probe), reference.transform(probe))

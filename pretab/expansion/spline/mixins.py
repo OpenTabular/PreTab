@@ -18,7 +18,7 @@ from numpy.typing import ArrayLike
 
 from ...core.base import BasePreTabTransformer
 from ...core.knots import generate_internal_knots, select_knots, spanning_knots, supplement_interior_knots
-from ...core.validation import resolve_input_features
+from ...core.validation import check_target_length, resolve_input_features
 from ...exceptions import IncompatibleParamsError, PretabDataError, PretabNotFittedError, invalid_param_error
 from .penalty import PenaltySpec
 
@@ -153,6 +153,10 @@ class SplineBasisMixin(BasePreTabTransformer):
         adaptive selector path) the number of interior knots is clamped into that
         window before bracketing.
         """
+        if selector is None:
+            y = None  # only the target-aware selector reads y
+        elif y is not None:
+            check_target_length(len(x), y, type(self).__name__)
         x, y = self._finite_column(x, y)
         x_min, x_max = x.min(), x.max()
         if selector is not None:
@@ -185,6 +189,10 @@ class SplineBasisMixin(BasePreTabTransformer):
         :func:`pretab.core.knots.generate_internal_knots` and made unique and
         strictly interior (see :func:`pretab.core.knots.supplement_interior_knots`).
         """
+        if selector is None:
+            y = None  # only the target-aware selector reads y
+        elif y is not None:
+            check_target_length(len(x), y, type(self).__name__)
         x, y = self._finite_column(x, y)
         if selector is not None:
             if y is None:

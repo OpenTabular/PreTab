@@ -42,6 +42,34 @@ def resolve_input_features(estimator, input_features) -> list:
     return [str(name) for name in names]
 
 
+def check_target_length(n_samples: int, y, estimator: str) -> None:
+    """Raise :class:`~pretab.exceptions.PretabDataError` unless ``y`` has one row per sample.
+
+    Target-aware placement pairs each value of ``X`` with its target, so a target of
+    another length cannot be aligned with the input rows.
+
+    Parameters
+    ----------
+    n_samples : int
+        Number of rows of ``X``.
+    y : array-like
+        Target values.
+    estimator : str
+        Class name used in the error message.
+
+    Raises
+    ------
+    PretabDataError
+        If ``y`` does not have ``n_samples`` rows.
+    """
+    n_targets = len(y)
+    if n_targets != n_samples:
+        raise PretabDataError(
+            f"{estimator}: X and y must have same length. Got {n_samples} and {n_targets}; target-aware "
+            "placement pairs every row of X with its target."
+        )
+
+
 def single_target(y, estimator: str, *, fix: str | None = None) -> np.ndarray:
     """Return the target that target-aware placement fits on, as a 1D array.
 
