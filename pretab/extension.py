@@ -182,8 +182,10 @@ def register_representation(
     supports_adaptive_resolution : bool, default=False
         Whether the method can size its output dimension from the data.
     preprocessor_compatible : bool, default=True
-        Whether the method can be selected per column through ``Preprocessor``.
-        Set False for standalone / multivariate-only methods.
+        Whether the method can be selected per column through ``Preprocessor``
+        (as ``numerical_method`` / ``categorical_method`` or in
+        ``feature_preprocessing``). Set False for standalone / multivariate-only
+        methods; they stay registered and listed, numerical or categorical alike.
     optional_dependency : str or None, default=None
         Optional extra required for the method to run.
     periodic : bool, default=False

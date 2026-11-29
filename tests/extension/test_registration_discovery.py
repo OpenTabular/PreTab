@@ -197,6 +197,41 @@ def test_register_categorical_updates_categorical_view():
     assert "cat_reg" in list_representations(feature_kind="categorical")
 
 
+@pytest.mark.parametrize("selection", ["categorical_method", "feature_preprocessing"])
+def test_standalone_categorical_method_is_not_selectable_through_preprocessor(selection):
+    """preprocessor_compatible=False was ignored for categorical methods: register_spec
+    added every categorical spec to the whitelist, so categorical_method= fitted it."""
+    from pretab.exceptions import InvalidParamError
+
+    register_representation("cat_standalone", _CatStringLength, preprocessor_compatible=False)
+    assert "cat_standalone" in registry.TRANSFORMER_REGISTRY
+    assert "cat_standalone" not in registry.CATEGORICAL_METHODS
+    assert "cat_standalone" in list_representations(feature_kind="categorical")
+    X = pd.DataFrame({"city": ["Rome", "Berlin", "Oslo", "Paris"]})
+    pre = Preprocessor(numerical_method="none", target_aware=False, placement_strategy="uniform")
+    if selection == "categorical_method":
+        pre.set_params(categorical_method="cat_standalone")
+    else:
+        pre.set_params(feature_preprocessing={"city": "cat_standalone"})
+    with pytest.raises(InvalidParamError, match="cat_standalone"):
+        pre.fit(X)
+
+
+def test_overriding_a_categorical_method_as_standalone_removes_it_from_the_whitelist():
+    register_representation("cat_reg", _CatStringLength)
+    register_representation("cat_reg", _CatStringLength, preprocessor_compatible=False, override=True)
+    assert "cat_reg" not in registry.CATEGORICAL_METHODS
+
+
+def test_builtin_categorical_whitelist_holds_only_preprocessor_compatible_methods():
+    expected = {
+        name
+        for name, spec in registry.TRANSFORMER_REGISTRY.items()
+        if spec.is_categorical and spec.preprocessor_compatible
+    }
+    assert registry.CATEGORICAL_METHODS == expected
+
+
 def test_register_categorical_end_to_end_through_preprocessor():
     register_representation("cat_reg", _CatStringLength, allowed_args=("degree",))
     X = pd.DataFrame({"city": ["Rome", "Berlin", "Oslo", "Paris"]})
