@@ -187,3 +187,30 @@ def test_extrapolated_mspline_and_tensor_rows_are_not_zeroed():
     X2 = np.random.default_rng(0).uniform(0, 1, (200, 2))
     tensor = TensorProductSplineTransformer(policy=policy).fit(X2)
     np.testing.assert_allclose(tensor.transform([[1.05, 0.5]]).sum(), 1.0)
+
+
+def _frame_with_constant_column(labels=("city", "age", "flag")):
+    import pandas as pd
+
+    return pd.DataFrame(
+        {labels[0]: ["Oslo", "Lima"] * 10, labels[1]: np.linspace(20.0, 60.0, 20), labels[2]: np.full(20, 3.0)}
+    )
+
+
+@pytest.mark.parametrize("labels", [("city", "age", "flag"), (0, 1, 2)], ids=["str", "int"])
+def test_preprocessor_constant_policy_names_the_constant_column(labels):
+    """The policy got the numerical columns only and reported a position among them
+    ("index [1]"), which in X is the varying `age`, not the constant `flag`."""
+    from pretab import Preprocessor
+
+    X = _frame_with_constant_column(labels)
+    with pytest.raises(PretabDataError, match=rf"column\(s\) \[{labels[2]!r}\]"):
+        Preprocessor(numerical_method="minmax", policy={"constant": "error"}).fit(X)
+    with pytest.warns(DataWarning, match=rf"column\(s\) \[{labels[2]!r}\]"):
+        Preprocessor(numerical_method="minmax", policy={"constant": "warn"}).fit(X)
+
+
+def test_standalone_constant_policy_still_reports_positions():
+    X = np.column_stack([np.linspace(0.0, 1.0, 20), np.full(20, 2.0)])
+    with pytest.raises(PretabDataError, match=r"at index \[1\]"):
+        BSplineTransformer(policy={"constant": "error"}).fit(X)

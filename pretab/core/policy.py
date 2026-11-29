@@ -127,11 +127,15 @@ def find_constant_columns(X) -> list[int]:
     return constant
 
 
-def apply_constant_policy(X, policy: RepresentationPolicy, *, estimator) -> None:
+def apply_constant_policy(X, policy: RepresentationPolicy, *, estimator, labels=None) -> None:
     """Enforce ``policy.constant`` against the constant columns of ``X``.
 
     ``"allow"`` is a no-op; ``"warn"`` emits a :class:`~pretab.exceptions.DataWarning`;
     ``"error"`` raises :class:`~pretab.exceptions.PretabDataError`.
+
+    ``labels`` names the columns of ``X`` in order. When given, the message lists
+    the labels of the constant columns; otherwise it lists their positions in ``X``,
+    which only identify the columns when ``X`` is the caller's whole input.
     """
     if policy.constant == "allow":
         return
@@ -139,7 +143,11 @@ def apply_constant_policy(X, policy: RepresentationPolicy, *, estimator) -> None
     if not constant:
         return
     name = type(estimator).__name__
-    message = f"{name} received constant (zero-variance) column(s) at index {constant}."
+    if labels is not None:
+        names = [list(labels)[j] for j in constant]
+        message = f"{name} received constant (zero-variance) column(s) {names}."
+    else:
+        message = f"{name} received constant (zero-variance) column(s) at index {constant}."
     if policy.constant == "error":
         raise PretabDataError(message)
     warnings.warn(message, DataWarning, stacklevel=2)
