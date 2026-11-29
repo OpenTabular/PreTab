@@ -149,7 +149,7 @@ class OneHotFromOrdinalTransformer(RepresentationSpecMixin, TransformerMixin, Ba
 
         Returns
         -------
-        feature_names : ndarray of shape (n_output_features,)
+        feature_names : ndarray of str objects, shape (n_output_features,)
             The names of the one-hot encoded features.
 
         Raises
@@ -164,7 +164,7 @@ class OneHotFromOrdinalTransformer(RepresentationSpecMixin, TransformerMixin, Ba
         feature_names = []
         for name, max_bins in zip(input_features, self.max_bins_, strict=True):
             feature_names.extend([f"{name}_bin_{j}" for j in range(int(max_bins))])
-        return np.array(feature_names)
+        return np.asarray(feature_names, dtype=object)
 
     def __sklearn_tags__(self):
         """Ordinal integer input is required; missing values are not supported."""

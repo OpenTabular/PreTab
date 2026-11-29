@@ -345,7 +345,7 @@ class PLETransformer(
 
         Returns
         -------
-        feature_names_out : ndarray of str
+        feature_names_out : ndarray of str objects
             One name per output column, formatted ``{name}_ple{j}``.
 
         Raises
@@ -363,7 +363,7 @@ class PLETransformer(
             for j in range(n_bins):
                 feature_names_out.append(f"{name}_ple{j}")
 
-        return np.array(feature_names_out)
+        return np.asarray(feature_names_out, dtype=object)
 
     def _resolve_bin_bounds(self, n_bins: int, min_bins_req, max_bins_req) -> tuple[int, int]:
         return self._resolve_output_bounds(n_bins, min_bins_req, max_bins_req, floor=1)

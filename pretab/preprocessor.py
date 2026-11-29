@@ -1048,8 +1048,8 @@ class Preprocessor(TransformerMixin, BaseEstimator):
 
         Returns
         -------
-        feature_names_out : numpy.ndarray of str
-            Transformed feature names.
+        feature_names_out : ndarray of str objects
+            Transformed feature names, as an ``object`` array like scikit-learn's.
 
         Raises
         ------
@@ -1071,7 +1071,7 @@ class Preprocessor(TransformerMixin, BaseEstimator):
                 if not np.array_equal(fitted_names, input_features):
                     raise ValueError("input_features is not equal to feature_names_in_")
                 input_features = None
-        return np.array(feature_names_out(self.column_transformer_, input_features))
+        return np.asarray(feature_names_out(self.column_transformer_, input_features), dtype=object)
 
     def get_feature_lineage(self):
         """Return per-output-column provenance for the fitted preprocessor.

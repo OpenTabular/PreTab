@@ -192,3 +192,33 @@ def test_sparse_input_records_its_width(cls):
     transformer = cls().fit(sparse.csr_matrix(np.eye(3)))
     assert transformer.n_features_in_ == 3
     assert list(transformer.get_feature_names_out(["a", "b", "c"])) == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize("case", IDS)
+@pytest.mark.parametrize("named", [True, False], ids=["dataframe", "ndarray"])
+def test_feature_names_out_is_an_object_array(case, named):
+    """scikit-learn returns names as an object array; a fixed-width ``<U`` array (PLE,
+    OneHotFromOrdinal) silently truncated a longer name assigned into a copy."""
+    make, kind = CASES[case]
+    X, y = _frame(kind)
+    transformer = make().fit(X if named else X.to_numpy(), y)
+    assert transformer.get_feature_names_out().dtype == object
+
+
+@pytest.mark.parametrize("named", [True, False], ids=["dataframe", "ndarray"])
+def test_preprocessor_feature_names_out_is_an_object_array(named):
+    from sklearn.utils.estimator_checks import check_transformer_get_feature_names_out
+
+    from pretab import Preprocessor
+
+    X, y = _frame("numeric")
+    X = X.assign(color=np.resize(["red", "green", "blue"], len(X)))
+    pre = Preprocessor(numerical_method="minmax", categorical_method="one-hot").fit(X if named else X.to_numpy(), y)
+    names = pre.get_feature_names_out()
+    assert names.dtype == object
+    renamed = names.copy()
+    renamed[0] = "a_much_longer_name_than_any_fitted_one"
+    assert renamed[0] == "a_much_longer_name_than_any_fitted_one"
+    check_transformer_get_feature_names_out(
+        "Preprocessor", Preprocessor(numerical_method="minmax", target_aware=False, placement_strategy="uniform")
+    )
