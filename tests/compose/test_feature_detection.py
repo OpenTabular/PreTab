@@ -23,6 +23,19 @@ def test_to_dataframe_wraps_dict():
     assert list(df.columns) == ["a", "b"]
 
 
+def test_to_dataframe_reinfers_the_columns_of_an_object_array():
+    X = np.array([[1.5, "a", 3], [2.5, "b", 4]], dtype=object)
+    df = to_dataframe(X)
+    assert df["feature_0"].dtype == np.float64
+    assert df["feature_1"].dtype == object
+    assert df["feature_2"].dtype.kind == "i"
+
+
+def test_to_dataframe_keeps_the_dtypes_of_a_labelled_frame():
+    frame = pd.DataFrame({"a": pd.Series([1.5, 2.5], dtype=object)})
+    assert to_dataframe(frame)["a"].dtype == object
+
+
 def test_to_dataframe_returns_same_object_without_copy():
     df = pd.DataFrame({"a": [1, 2]})
     assert to_dataframe(df) is df

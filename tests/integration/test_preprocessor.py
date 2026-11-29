@@ -883,6 +883,56 @@ def test_a_list_of_rows_is_read_like_an_array():
     np.testing.assert_allclose(np.asarray(pre.transform(rows)), np.asarray(pre.transform(np.asarray(rows))))
 
 
+def _mixed_frame():
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame(
+        {
+            "age": rng.uniform(18, 70, 60).round(1),
+            "rooms": rng.integers(1, 40, 60),
+            "city": rng.choice(["Oslo", "Lima", "Perth"], 60),
+        }
+    )
+    return frame, frame["age"].to_numpy() / 10 + rng.normal(size=60)
+
+
+def _mixed_processor():
+    return Preprocessor(numerical_method="minmax", categorical_method="one-hot")
+
+
+def test_object_array_fit_detects_the_column_types_of_the_frame():
+    """fit read every column of an object array (df.to_numpy() of mixed data) as
+    categorical, one-hot encoding each distinct number, while transform re-inferred
+    the numeric columns."""
+    frame, y = _mixed_frame()
+    X = frame.to_numpy()
+    assert X.dtype == object
+
+    from_frame = _mixed_processor().fit(frame, y)
+    from_array = _mixed_processor().fit(X, y)
+
+    assert from_array.numerical_features_ == ["feature_0", "feature_1"]
+    assert from_array.categorical_features_ == ["feature_2"]
+    assert from_array.output_dims_ == dict(
+        zip(["feature_0", "feature_1", "feature_2"], from_frame.output_dims_.values(), strict=True)
+    )
+    np.testing.assert_allclose(
+        np.asarray(from_array.transform(X), dtype=float), np.asarray(from_frame.transform(frame), dtype=float)
+    )
+
+
+def test_imputed_mixed_frame_keeps_its_numerical_columns():
+    """SimpleImputer(strategy="most_frequent") returns an object array for mixed data."""
+    frame, y = _mixed_frame()
+    frame.loc[3, "city"] = np.nan
+    pipe = Pipeline([("impute", SimpleImputer(strategy="most_frequent")), ("pre", _mixed_processor())])
+
+    pre = pipe.fit(frame, y).named_steps["pre"]
+
+    assert pre.numerical_features_ == ["feature_0", "feature_1"]
+    assert pre.categorical_features_ == ["feature_2"]
+    assert pre.total_output_dim_ == 2 + 3
+
+
 def test_a_list_of_rows_is_matched_by_position_after_a_frame_fit(named_numeric):
     frame, y = named_numeric
     pre = Preprocessor(numerical_method="minmax").fit(frame, y)
