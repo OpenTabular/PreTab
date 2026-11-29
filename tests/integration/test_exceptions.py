@@ -82,6 +82,19 @@ def test_warning_hierarchy():
 # --------------------------------------------------------------------------- #
 
 
+def test_invalid_param_error_lists_mixed_type_valid_values():
+    """Mixed int/str column labels cannot be compared, and sorting them raised a
+    TypeError that replaced the actual error."""
+    err = invalid_param_error("Foo", "columns", "agee", "must name a column", valid=pd.Index(["age", 0, 1]))
+    assert isinstance(err, InvalidParamError)
+    assert "Valid values: [0, 1, 'age']" in str(err)
+
+
+def test_invalid_param_error_keeps_the_natural_order_of_comparable_values():
+    err = invalid_param_error("Foo", "columns", 3, "must name a column", valid=[10, 2, 1])
+    assert "Valid values: [1, 2, 10]" in str(err)
+
+
 def test_invalid_param_error_message_has_value_constraint_and_valid():
     err = invalid_param_error(
         "Foo",

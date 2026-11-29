@@ -699,3 +699,29 @@ def test_underscore_and_integer_labels_preserve_routing_and_public_metadata():
             np.testing.assert_array_equal(out[f"num_{label}"].ravel(), frame[label].to_numpy())
         np.testing.assert_array_equal(out["cat_0"].ravel(), [2.0, 1.0, 2.0, 1.0, 2.0, 2.0])
     pd.testing.assert_frame_equal(frame, original)
+
+
+def _mixed_label_frame():
+    rng = np.random.default_rng(0)
+    named = pd.DataFrame({"age": rng.uniform(20, 70, 60)})
+    return pd.concat([named, pd.DataFrame(rng.normal(size=(60, 2)))], axis=1), rng.normal(size=60)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"feature_preprocessing": {"agee": "rbf"}},
+        {"feature_preprocessing": {"agee": "rbf", 5: "rbf"}},
+        {"feature_groups": [{"name": "pair", "columns": ["age", 3], "representation": "tensorspline"}]},
+    ],
+    ids=["override", "two-overrides", "group-source"],
+)
+def test_unknown_column_with_mixed_labels_raises_invalid_param_error(options):
+    """With mixed int/str labels, sorting the valid labels for the message raised a
+    TypeError instead of the actionable InvalidParamError."""
+    from pretab.exceptions import InvalidParamError
+
+    X, y = _mixed_label_frame()
+    assert list(X.columns) == ["age", 0, 1]
+    with pytest.raises(InvalidParamError, match=r"Valid values: \[0, 1, 'age'\]"):
+        Preprocessor(**options).fit(X, y)
