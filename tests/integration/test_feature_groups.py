@@ -153,6 +153,30 @@ def test_grouped_layout_matches_independent_blocks(frame, typed, mixed, reverse,
 
 
 @pytest.mark.parametrize("method", ["tensorspline", "tprs"])
+def test_propagated_missing_value_gives_a_nan_group_row(frame, method):
+    data = frame[["east", "north"]].copy()
+    data.loc[[0, 5], "north"] = np.nan
+    options = _representation(method)
+    if method == "tprs":
+        options["landmark_strategy"] = "kmeans"  # k-means rejected any NaN row before
+    group = FeatureGroup("location", ["north", "east"], RepresentationConfig.from_dict(options))
+    processor = Preprocessor(
+        feature_groups=[group],
+        numerical_method="none",
+        target_aware=False,
+        placement_strategy="uniform",
+        missing_policy="propagate",
+        output_format="dense",
+    ).fit(data)
+
+    out = np.asarray(processor.transform(data, return_array=True))
+
+    assert out.shape == (len(data), processor.total_output_dim_)
+    assert np.isnan(out[[0, 5]]).all()
+    assert np.isfinite(np.delete(out, [0, 5], axis=0)).all()
+
+
+@pytest.mark.parametrize("method", ["tensorspline", "tprs"])
 def test_typed_group_spec_round_trip_preserves_fitted_contract(frame, method):
     data = frame[["east", "north"]]
     group = FeatureGroup("location", ["north", "east"], RepresentationConfig.from_dict(_representation(method)))
