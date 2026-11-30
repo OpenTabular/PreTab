@@ -247,7 +247,8 @@ class Preprocessor(TransformerMixin, BaseEstimator):
     cat_cutoff : float or int, default=0.03
         Threshold deciding whether an integer column is treated as categorical. A float is a
         unique-ratio cutoff (``n_unique / n_rows < cat_cutoff`` -> categorical); an int is an
-        absolute unique-count cutoff (``n_unique < cat_cutoff`` -> categorical).
+        absolute unique-count cutoff (``n_unique < cat_cutoff`` -> categorical). NumPy scalars
+        such as ``np.int64`` or ``np.float32`` are read the same way; a boolean is rejected.
     treat_all_integers_as_numerical : bool, default=False
         If True, every integer-typed column is treated as numerical regardless of cardinality,
         bypassing the ``cat_cutoff`` heuristic.

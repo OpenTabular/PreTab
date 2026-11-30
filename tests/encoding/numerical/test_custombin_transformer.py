@@ -199,3 +199,34 @@ def test_custom_bin_transformer_get_feature_names_out_in_pipeline():
 
 def test_custom_bin_transformer_is_sklearn_compatible():
     assert isinstance(NumericBinningTransformer(output_dim=3), (BaseEstimator, TransformerMixin))
+
+
+@pytest.mark.parametrize("encode", ["ordinal", "onehot"])
+def test_custom_bin_transformer_hard_encodings_accept_infinite_outer_edges(encode):
+    X = np.array([[-3.0], [0.5], [5.0]])
+    transformer = NumericBinningTransformer(output_dim=[-np.inf, 0.0, 1.0, np.inf], encode=encode).fit(X)
+    Xt = transformer.transform(X)
+    bins = Xt.ravel() if encode == "ordinal" else Xt.argmax(axis=1)
+    np.testing.assert_array_equal(bins, [0, 1, 2])
+
+
+@pytest.mark.parametrize("edges", [[-np.inf, 0.0, 1.0, np.inf], [0.0, 1.0, np.inf], [-np.inf, 0.0, np.inf]])
+def test_custom_bin_transformer_soft_rejects_infinite_edges(edges):
+    # An open-ended bin has no center, so the soft memberships would be NaN.
+    X = np.array([[-3.0], [0.5], [5.0]])
+    with pytest.raises(InvalidParamError, match="finite bin edges"):
+        NumericBinningTransformer(output_dim=edges, encode="soft").fit(X)
+
+
+def test_custom_bin_transformer_soft_with_finite_outer_edges_clamps_beyond_them():
+    X = np.array([[-3.0], [0.5], [5.0]])
+    Xt = NumericBinningTransformer(output_dim=[-1.0, 0.0, 1.0, 2.0], encode="soft").fit(X).transform(X)
+    assert np.isfinite(Xt).all()
+    np.testing.assert_allclose(Xt, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+
+
+@pytest.mark.parametrize("encode", ["ordinal", "onehot", "soft"])
+def test_custom_bin_transformer_rejects_nan_edges(encode):
+    X = np.array([[-3.0], [0.5], [5.0]])
+    with pytest.raises(InvalidParamError, match="must not contain NaN"):
+        NumericBinningTransformer(output_dim=[0.0, np.nan, 1.0], encode=encode).fit(X)

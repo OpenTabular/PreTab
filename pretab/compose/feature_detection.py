@@ -5,6 +5,7 @@ kept here, separate from orchestration, so the Preprocessor's ``fit`` reads as a
 sequence of delegations rather than inlining the classification heuristic.
 """
 
+import numbers
 from collections import Counter
 
 import numpy as np
@@ -131,10 +132,12 @@ def detect_column_types(X, *, cat_cutoff, treat_all_integers_as_numerical, estim
     """Classify each column of ``X`` as numerical or categorical.
 
     An integer column is treated as categorical when its cardinality falls below
-    ``cat_cutoff`` -- interpreted as a unique-ratio cutoff when a float, or an
-    absolute unique-count cutoff when an int. Non-numeric dtypes, including
-    ``bool`` and pandas' nullable ``boolean``, are always categorical;
-    ``treat_all_integers_as_numerical`` bypasses the heuristic for integer columns.
+    ``cat_cutoff`` -- interpreted as an absolute unique-count cutoff when an
+    integer, or a unique-ratio cutoff when any other real number. Python and
+    NumPy scalars are accepted alike; a boolean is not a cutoff and is rejected.
+    Non-numeric dtypes, including ``bool`` and pandas' nullable ``boolean``, are
+    always categorical; ``treat_all_integers_as_numerical`` bypasses the
+    heuristic for integer columns.
 
     Returns
     -------
@@ -145,10 +148,23 @@ def detect_column_types(X, *, cat_cutoff, treat_all_integers_as_numerical, estim
 
     Raises
     ------
+    InvalidParamError
+        If ``cat_cutoff`` is not a real number, or is a boolean.
     EmptyDataError
         If ``X`` has columns but no rows: a column's kind is decided from its
         values, so there is nothing to detect (or to fit) without a sample.
     """
+    # numbers.Integral / numbers.Real also cover NumPy scalars (np.int64 from
+    # np.arange in a parameter grid, np.float32); bool is an Integral but no cutoff.
+    if isinstance(cat_cutoff, (bool, np.bool_)) or not isinstance(cat_cutoff, numbers.Real):
+        raise invalid_param_error(
+            estimator_name,
+            "cat_cutoff",
+            cat_cutoff,
+            "must be a float (unique-ratio cutoff) or an int (absolute unique-count cutoff)",
+        )
+    count_cutoff = isinstance(cat_cutoff, numbers.Integral)
+    cutoff = int(cat_cutoff) if count_cutoff else float(cat_cutoff)
     X = to_dataframe(X)
     if X.shape[0] == 0 and X.shape[1] > 0:
         raise EmptyDataError(
@@ -166,17 +182,10 @@ def detect_column_types(X, *, cat_cutoff, treat_all_integers_as_numerical, estim
         if treat_all_integers_as_numerical and X[col].dtype.kind in "iu":
             numerical_features.append(col)
         else:
-            if isinstance(cat_cutoff, float):
-                cutoff_condition = (num_unique_values / total_samples) < cat_cutoff
-            elif isinstance(cat_cutoff, int):
-                cutoff_condition = num_unique_values < cat_cutoff
+            if count_cutoff:
+                cutoff_condition = num_unique_values < cutoff
             else:
-                raise invalid_param_error(
-                    estimator_name,
-                    "cat_cutoff",
-                    cat_cutoff,
-                    "must be a float (unique-ratio cutoff) or an int (absolute unique-count cutoff)",
-                )
+                cutoff_condition = (num_unique_values / total_samples) < cutoff
 
             if X[col].dtype.kind not in "iufc" or (X[col].dtype.kind in "iu" and cutoff_condition):
                 categorical_features.append(col)
