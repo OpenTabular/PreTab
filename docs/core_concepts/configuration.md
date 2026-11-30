@@ -508,6 +508,8 @@ Within a structured entry, inheritance is per field, not an all-or-nothing repla
 Omission is different from an explicit value. For example, a local
 `params={"random_state": None}` overrides an inherited seed where the method accepts it.
 Passing `None` is valid only for options that accept it; it does not mean "inherit".
+Constructor settings may be NumPy scalars, such as the `np.int64` values of a `GridSearchCV`
+grid built with `np.arange`; an entry inherits them as the equal Python values.
 
 ```{warning}
 Value construction validates portable data and field types. `get_resolved_config()` and

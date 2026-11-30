@@ -23,6 +23,8 @@ from math import isfinite
 from re import fullmatch
 from typing import Any
 
+import numpy as np
+
 from ..core.dependencies import _check_optional_dependency
 from ..core.parameters import UNSET, _Unset, validate_placement, validate_task
 from ..exceptions import IncompatibleParamsError, InvalidParamError, invalid_param_error
@@ -93,6 +95,16 @@ def _freeze_config_value(value: Any, path: str, active: set[int]) -> Any:
         return tuple(_freeze_config_value(item, f"{path}[{index}]", active) for index, item in enumerate(value))
     finally:
         active.remove(identity)
+
+
+def _builtin_setting(value: Any) -> Any:
+    """Return a NumPy scalar setting as the equal Python value; leave others unchanged.
+
+    ``Preprocessor`` accepts NumPy scalars for its shared settings (for example
+    ``np.int64`` values drawn from a ``GridSearchCV`` grid), while a
+    :class:`RepresentationConfig` stores only JSON-compatible builtins.
+    """
+    return value.item() if isinstance(value, np.generic) else value
 
 
 def _config_value_to_json(value: Any) -> Any:
@@ -672,9 +684,12 @@ class PreprocessorConfig:
                 inherited["min_output_dim"] = self.min_output_dim
                 inherited["max_output_dim"] = self.max_output_dim
         shared = {"degree": self.degree, "task": self.task, **self.seed_kwargs}
-        params = {key: value for key, value in shared.items() if key in spec.allowed_args}
+        # Inherited Preprocessor settings may be NumPy scalars; the config stores builtins.
+        params = {key: _builtin_setting(value) for key, value in shared.items() if key in spec.allowed_args}
         params.update(requested.params)
-        settings = {key: value for key, value in inherited.items() if getattr(requested, key) is UNSET}
+        settings = {
+            key: _builtin_setting(value) for key, value in inherited.items() if getattr(requested, key) is UNSET
+        }
         resolved = replace(requested, **settings, params=params)
         return _normalize_representation_config(resolved, is_numerical=is_numerical, path=path, is_group=is_group)
 
