@@ -1168,3 +1168,25 @@ def test_boxcox_survives_cross_validation():
     X, y = data[0], data[1]
     scores = cross_val_score(make_pipeline(Preprocessor(numerical_method="box-cox"), Ridge()), X, y, cv=5)
     assert np.isfinite(scores).all()
+
+
+def test_grid_search_accepts_numpy_cat_cutoff_values():
+    """np.arange yields np.int64 grid values, which fit rejected as neither a float nor an int."""
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame({"num": rng.normal(size=60), "code": rng.integers(0, 6, 60)})
+    target = frame["num"].to_numpy() + rng.normal(scale=0.1, size=60)
+    processor = Preprocessor(numerical_method="minmax", target_aware=False, placement_strategy="uniform")
+    search = GridSearchCV(
+        Pipeline([("pre", processor), ("model", Ridge())]),
+        {"pre__cat_cutoff": np.arange(4, 10, 4)},
+        cv=2,
+    )
+    search.set_params(error_score="raise")
+    search.fit(frame, target)
+
+    assert all(isinstance(value, np.integer) for value in search.cv_results_["param_pre__cat_cutoff"])
+    # 6 distinct codes: categorical below a count cutoff of 8, numerical below 4.
+    assert search.best_estimator_.named_steps["pre"].cat_cutoff in (4, 8)
+    fitted = Preprocessor(numerical_method="minmax", target_aware=False, placement_strategy="uniform")
+    assert fitted.set_params(cat_cutoff=np.int64(8)).fit(frame).categorical_features_ == ["code"]
+    assert fitted.set_params(cat_cutoff=np.int64(4)).fit(frame).categorical_features_ == []
