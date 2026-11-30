@@ -40,7 +40,9 @@ or inference uses a positional input, keep column order and width consistent.
 
 `Preprocessor` also accepts a plain `numpy.ndarray`, not just a `DataFrame`. Columns are
 named `feature_0`, `feature_1`, ... in position order, then detected as numerical or
-categorical exactly as they would be for a `DataFrame`.
+categorical exactly as they would be for a `DataFrame`. The columns of an object array, such
+as `df.to_numpy()` of mixed data or the output of `SimpleImputer(strategy="most_frequent")`,
+are re-inferred first, so a column that holds only numbers stays numerical.
 
 ```python
 import numpy as np

@@ -237,8 +237,14 @@ def test_fit_transform_keeps_strings_left_unchanged(object_array):
     from pretab import Preprocessor
 
     X, y = object_array
-    cross_fitted, out = _cross_fit(Preprocessor(categorical_method=None, random_state=0), X, y)
+    # The float column of the object array is detected as numerical and passed
+    # through unchanged as well, so the whole output equals the input.
+    processor = Preprocessor(categorical_method=None, numerical_method="none", scaling="none", random_state=0)
+    cross_fitted, out = _cross_fit(processor, X, y)
+    fitted = cast(Preprocessor, cross_fitted.estimator_)
 
+    assert fitted.numerical_features_ == ["feature_0"]
+    assert fitted.categorical_features_ == ["feature_1"]
     assert out.dtype == cross_fitted.transform(X).dtype == object
     np.testing.assert_array_equal(out, X)
 

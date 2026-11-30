@@ -32,7 +32,9 @@ def to_dataframe(X, *, copy: bool = False) -> pd.DataFrame:
     Dicts are wrapped in a fresh DataFrame and a polars DataFrame is converted to
     one with the same column names, order and (as far as possible) dtypes. Input
     without column labels -- a NumPy array, a list of rows -- is read as a 2D
-    array. An existing pandas DataFrame is returned as-is, or copied when
+    array, and the columns of an object array are re-inferred, so a column that
+    holds only numbers (such as ``df.to_numpy()`` of mixed data) gets a numeric
+    dtype. An existing pandas DataFrame is returned as-is, or copied when
     ``copy`` is True.
 
     Raises
@@ -59,7 +61,10 @@ def to_dataframe(X, *, copy: bool = False) -> pd.DataFrame:
                 f"Expected 2D input (a DataFrame or a 2D array), got an array with {X.ndim} dimension(s).\n"
                 "Fix: reshape a single feature to one column, e.g. X.reshape(-1, 1)."
             )
-        X = pd.DataFrame(X, columns=pd.Index([f"feature_{i}" for i in range(X.shape[1])]))
+        # An object array (df.to_numpy() of mixed data, an upstream imputer) holds every
+        # column as object; infer_objects gives numeric columns their numeric dtype, so
+        # fit detects the same column types as for the DataFrame and as transform.
+        X = pd.DataFrame(X, columns=pd.Index([f"feature_{i}" for i in range(X.shape[1])])).infer_objects()
     else:
         X = X.copy() if copy else X
 

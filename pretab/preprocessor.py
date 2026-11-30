@@ -575,7 +575,8 @@ class Preprocessor(TransformerMixin, BaseEstimator):
         X : pandas.DataFrame, polars.DataFrame, numpy.ndarray, or dict
             The input features. A polars frame is converted to pandas with the same column
             names, order and dtypes (no ``pyarrow`` needed); an array (or a list of rows) has
-            its columns named ``feature_0``, ``feature_1``, ....
+            its columns named ``feature_0``, ``feature_1``, ...., and the numeric columns of
+            an object array are re-inferred before the column types are detected.
             A frame or dict is matched by column name, an array (or a list of rows) by position.
         y : array-like, default=None
             Target values (used for decision tree-based methods).
@@ -1196,7 +1197,7 @@ class Preprocessor(TransformerMixin, BaseEstimator):
             )
         if fitted_labels is not None and list(X.columns) != list(fitted_labels):
             X = X.set_axis(list(fitted_labels), axis=1)
-        return X.infer_objects() if is_array else X
+        return X
 
     @staticmethod
     def _column_transformer_input(X):
