@@ -180,6 +180,36 @@ def test_extrapolated_bspline_rows_are_not_zeroed(cls, reaction):
     np.testing.assert_array_equal(out[2], clipped[0])  # in-range rows are unchanged
 
 
+@pytest.mark.parametrize("reaction", ["extrapolate", "warn"])
+@pytest.mark.parametrize("include_bias", [False, True])
+def test_extrapolated_mspline_rows_are_the_scaled_bspline_extension(reaction, include_bias):
+    """The M-spline values were clipped at zero everywhere, which cut the negative parts
+    off the extended boundary pieces and left a kink at the fitted range."""
+    X = np.linspace(0, 1, 50).reshape(-1, 1)
+    probe = np.array([[-0.3], [-0.05], [0.5], [1.05], [1.3]])
+    policy = RepresentationPolicy(out_of_range=reaction)
+    bspline = BSplineTransformer(output_dim=6, include_bias=include_bias, policy=policy).fit(X)
+    mspline = MSplineTransformer(output_dim=6, include_bias=include_bias, policy=policy).fit(X)
+    knots, degree = mspline.knots_[0], mspline.degree
+    n_basis = len(knots) - degree - 1
+    scale = (degree + 1) / (knots[degree + 1 : degree + 1 + n_basis] - knots[:n_basis])
+    if include_bias:
+        scale = np.concatenate([[1.0], scale])
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DataWarning)
+        expected = bspline.transform(probe) * scale
+        actual = mspline.transform(probe)
+        just_outside, just_inside = mspline.transform([[-1e-6], [1e-6]])
+
+    np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-10)
+    assert (actual[[0, 1, 3, 4]] < 0).any()  # the extension takes negative values beyond the range
+    np.testing.assert_array_equal(
+        actual[2], MSplineTransformer(output_dim=6, include_bias=include_bias).fit(X).transform([[0.5]])[0]
+    )
+    np.testing.assert_allclose(just_outside, just_inside, atol=1e-3)  # continuous across the boundary
+
+
 def test_extrapolated_mspline_and_tensor_rows_are_not_zeroed():
     policy = RepresentationPolicy(out_of_range="extrapolate")
     X = np.linspace(0, 1, 50).reshape(-1, 1)

@@ -21,7 +21,10 @@ class MSplineTransformer(BaseSplineTransformer):
     Transform numerical features using an M-spline basis expansion.
 
     M-splines are non-negative basis functions obtained by scaling each B-spline
-    by ``(degree + 1) / knot_span`` so that it integrates to one. Knot placement
+    by ``(degree + 1) / knot_span`` so that it integrates to one. Under an
+    ``out_of_range`` policy of ``"extrapolate"`` or ``"warn"``, a value beyond the
+    fitted range is evaluated on the extended boundary polynomial pieces, exactly
+    the scaled B-spline extrapolation, which can be negative there. Knot placement
     follows the same priority as the other spline transformers: explicit
     (``knot_locations``) > target-aware (``placement_strategy``) > automatic
     (``output_dim`` with ``placement_strategy``).
@@ -81,6 +84,9 @@ class MSplineTransformer(BaseSplineTransformer):
         not depend on the units of the feature. Only a basis function whose
         support is degenerate relative to the knot range (zero width, possible
         only for a knot vector with a repeated knot) is returned as zeros.
+        Inside the knot range the values are non-negative; beyond it (reached only
+        under an ``"extrapolate"`` / ``"warn"`` policy) the boundary polynomial
+        pieces are continued without clipping, like the B-spline basis.
         """
         n_coef = len(knots) - self.degree - 1
         coef = np.zeros(n_coef)
@@ -93,7 +99,11 @@ class MSplineTransformer(BaseSplineTransformer):
         knot_span = knots[basis_idx + self.degree + 1] - knots[basis_idx]
         if knot_span <= np.finfo(float).eps * (knots[-1] - knots[0]):
             return np.zeros(len(x))
-        return np.maximum(values * (self.degree + 1) / knot_span, 0.0)
+        scaled = values * (self.degree + 1) / knot_span
+        # Clipping at zero only guards in-range round-off: outside the knot range it
+        # would cut the negative parts off the extended boundary polynomial pieces.
+        inside = (x >= knots[0]) & (x <= knots[-1])
+        return np.where(inside, np.maximum(scaled, 0.0), scaled)
 
     def _design_matrix(self, x: np.ndarray, knots: np.ndarray) -> np.ndarray:
         n_coef = len(knots) - self.degree - 1

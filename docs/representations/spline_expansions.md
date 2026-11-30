@@ -95,7 +95,9 @@ These two share the B-spline machinery but target special shapes.
 M-spline
 : A non-negative spline basis (`include_bias=False`). Useful when the components themselves
 should be non-negative, for example as a density-like basis. Built by rescaling each B-spline
-basis function so it integrates to one over its support,
+basis function so it integrates to one over its support. The basis is non-negative inside the
+fitted range; with an `"extrapolate"` or `"warn"` out-of-range policy it continues the scaled
+B-spline boundary pieces, which can be negative beyond the range,
 
 $$
 M_k(x) = \frac{p + 1}{\tau_{k+p+1} - \tau_k}\, B_k(x).
