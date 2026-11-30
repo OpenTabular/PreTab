@@ -141,3 +141,42 @@ def test_tprs_expands_a_missing_value_to_a_nan_row(n_features):
 
     assert np.isnan(out[1]).all()
     np.testing.assert_allclose(out[[0, 2]], transformer.transform(X[[0, 2]]), rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("landmark_strategy", ["kmeans", "subsample"])
+@pytest.mark.parametrize("n_features", [1, 2, 3])
+def test_tprs_fits_on_rows_with_missing_values(landmark_strategy, n_features):
+    """The class allows NaN, so fit chooses its landmarks from the complete rows
+    instead of failing in k-means or producing a NaN landmark."""
+    rng = np.random.default_rng(3)
+    X = rng.uniform(size=(80, n_features))
+    missing = rng.random(80) < 0.3
+    X[missing, 0] = np.nan
+    params = {"n_components": 5, "landmark_strategy": landmark_strategy, "random_state": 0}
+
+    transformer = ThinPlateSplineTransformer(**params).fit(X)
+    reference = ThinPlateSplineTransformer(**params).fit(X[~missing])
+    out = transformer.transform(X)
+
+    assert np.isfinite(transformer.landmarks_).all()
+    np.testing.assert_array_equal(transformer.landmarks_, reference.landmarks_)
+    assert np.isnan(out[missing]).all()
+    np.testing.assert_allclose(out[~missing], reference.transform(X[~missing]), rtol=1e-12, atol=1e-12)
+
+
+def test_tprs_missing_rows_keep_the_bias_column():
+    rng = np.random.default_rng(4)
+    X = rng.uniform(size=(40, 2))
+    X[0, 1] = np.nan
+    out = ThinPlateSplineTransformer(n_components=4, include_bias=True, random_state=0).fit_transform(X)
+    np.testing.assert_array_equal(out[:, 0], np.ones(40))
+    assert np.isnan(out[0, 1:]).all()
+    assert np.isfinite(out[1:]).all()
+
+
+def test_tprs_counts_only_complete_rows_towards_the_minimum_sample_size():
+    X = np.random.default_rng(5).uniform(size=(10, 2))
+    X[:3, 0] = np.nan
+    # n_components=5 on 2 features needs 8 landmarks; only 7 rows are complete.
+    with pytest.raises(InsufficientSamplesError, match=r"needs at least 8 samples without a missing value \(3 of 10"):
+        ThinPlateSplineTransformer(n_components=5).fit(X)
