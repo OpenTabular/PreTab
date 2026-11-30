@@ -41,7 +41,8 @@ ignore `y`, so they also fit inside a multi-output pipeline. Explicit spline
 After fitting, a transformer reports whether it actually consumed the target through
 `uses_target_`. This is the ground truth for an individual fit, and it flows into the
 [`RepresentationSpec`](outputs_and_inspection.md) so a serialized representation records
-whether it was supervised.
+whether it was supervised. A B/M/I spline with explicit `knot_locations` reports `False` and
+emits no `LeakageWarning`, even with `target_aware=True`, because no selector reads `y`.
 
 ```python
 X = [[0.0], [1.0], [2.0]]
