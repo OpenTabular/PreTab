@@ -331,3 +331,11 @@ def test_lightgbm_zero_split_sentinel_maps_to_the_bin_midpoint():
     # The 0-vs-positive split is reported by LightGBM as threshold 1e-35.
     assert 0.5 in locations
     assert (np.abs(locations) > 1e-30).all()
+
+
+def test_selector_rejects_a_target_of_another_length():
+    from pretab.exceptions import PretabDataError
+
+    x = np.linspace(0.0, 1.0, 100).reshape(-1, 1)
+    with pytest.raises(PretabDataError, match=r"CARTLocationSelector: X and y must have same length. Got 100 and 60"):
+        CARTLocationSelector().select(x, np.zeros(60), min_count=2, max_count=4)

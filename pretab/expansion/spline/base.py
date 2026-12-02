@@ -30,7 +30,7 @@ from ...core.knots import (
 from ...core.parameters import UNSET, validate_placement, validate_task
 from ...core.policy import RepresentationPolicy, resolve_out_of_range
 from ...core.supervised import warn_target_leakage
-from ...core.validation import resolve_input_features
+from ...core.validation import check_target_length, resolve_input_features
 from ...exceptions import (
     DataWarning,
     InvalidParamError,
@@ -326,7 +326,27 @@ class BaseSplineTransformer(BasePreTabTransformer):
             )
 
     def fit(self, X, y=None):
-        """Determine per-feature knot vectors."""
+        """Determine per-feature knot vectors.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training data. Missing values are skipped when placing the knots.
+        y : array-like of shape (n_samples,), default=None
+            Target values, read only by target-aware knot placement
+            (``target_aware=True`` without ``knot_locations``).
+
+        Returns
+        -------
+        self : object
+            Fitted transformer.
+
+        Raises
+        ------
+        PretabDataError
+            If a feature is entirely missing or has zero range, or if target-aware
+            placement gets a ``y`` whose length differs from the number of rows.
+        """
         warn_target_leakage(self, y)
         validate_placement(self.target_aware, self.placement_strategy)
         validate_task(self.task, type(self).__name__, allow_none=True)
@@ -361,6 +381,8 @@ class BaseSplineTransformer(BasePreTabTransformer):
         # paths ignore it, so any target shape (e.g. multi-output) can pass through
         # a Pipeline. For the selector, y is sliced by rows like X, not flattened.
         y_arr = None if y is None or selector is None else np.asarray(y)
+        if y_arr is not None:
+            check_target_length(X.shape[0], y_arr, type(self).__name__)
 
         self.knots_ = []
         for i in range(X.shape[1]):

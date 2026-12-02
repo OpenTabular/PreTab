@@ -15,6 +15,7 @@ from sklearn.utils.validation import check_is_fitted
 from ...core.base import BasePreTabTransformer
 from ...core.parameters import UNSET, validate_placement, validate_task
 from ...core.supervised import warn_target_leakage
+from ...core.validation import check_target_length
 from ...exceptions import (
     IncompatibleParamsError,
     InvalidParamError,
@@ -95,6 +96,8 @@ class BaseCenterExpansion(BasePreTabTransformer):
 
         if self.target_aware and y is None:
             raise IncompatibleParamsError("Target variable 'y' must be provided when target_aware=True.")
+        if self.target_aware:
+            check_target_length(X.shape[0], y, type(self).__name__)
 
         # Centers come from the placement subsystem: a target-aware selector
         # (CART / LightGBM) when ``target_aware``, otherwise quantile / uniform

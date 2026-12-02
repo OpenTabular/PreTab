@@ -34,7 +34,8 @@ multi-output `y` of shape `(n_samples, k)` with `k > 1` raises `IncompatiblePara
 `ple` and for an `optional` method with `target_aware=True`; a column vector of shape
 `(n_samples, 1)` counts as a single target. With `target_aware=False` the `optional` methods
 ignore `y`, so they also fit inside a multi-output pipeline. Explicit spline
-`knot_locations` also ignore `y`, because no target-aware selector runs.
+`knot_locations` also ignore `y`, because no target-aware selector runs. A `y` whose length
+differs from the number of rows of `X` raises `PretabDataError` for every target-aware fit.
 
 ## The fitted-usage flag
 
