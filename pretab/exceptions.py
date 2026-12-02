@@ -115,6 +115,20 @@ class RepresentationConformanceError(PretabError, AssertionError):
 
 
 # --- Message factories ---
+def _sorted_for_display(values):
+    """Return ``values`` sorted for an error message, even when they mix types.
+
+    Column labels can mix ints and strings (e.g. ``pd.concat`` of a named frame and
+    an unnamed array), which ``sorted`` cannot compare; those are ordered by their
+    string form so the actual error is still raised.
+    """
+    values = list(values)
+    try:
+        return sorted(values)
+    except TypeError:
+        return sorted(values, key=lambda value: (str(value), type(value).__name__))
+
+
 def invalid_param_error(estimator, param, value, constraint, valid=None):
     """Build an :class:`InvalidParamError` with a consistent, actionable message.
 
@@ -129,11 +143,13 @@ def invalid_param_error(estimator, param, value, constraint, valid=None):
     constraint : str
         Human-readable description of the constraint that was violated.
     valid : iterable, optional
-        The set of valid values, listed in the message when provided.
+        The set of valid values, listed in the message when provided. Values that
+        cannot be compared with each other (such as mixed int and str column
+        labels) are listed in the order of their string form.
     """
     msg = f"{estimator}.{param} = {value!r} is invalid.\nConstraint: {constraint}"
     if valid is not None:
-        msg += f"\nValid values: {sorted(valid)}"
+        msg += f"\nValid values: {_sorted_for_display(valid)}"
     return InvalidParamError(msg)
 
 

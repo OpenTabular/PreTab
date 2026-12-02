@@ -65,6 +65,7 @@ from .exceptions import (
     PretabConfigError,
     PretabDataError,
     PretabSerializationError,
+    _sorted_for_display,
     invalid_param_error,
 )
 from .expansion.spline.multivariate.tensor_product import TensorProductSplineTransformer
@@ -869,7 +870,7 @@ class Preprocessor(TransformerMixin, BaseEstimator):
                 raise invalid_param_error(
                     type(self).__name__,
                     "feature_preprocessing",
-                    sorted(unknown_features),
+                    _sorted_for_display(unknown_features),
                     "every key must name a column present in X",
                     valid=frame.columns,
                 )
