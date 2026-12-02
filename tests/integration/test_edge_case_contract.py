@@ -221,6 +221,60 @@ def test_infinite_values_are_rejected(name, rng):
         _factory(name).fit(X, y)
 
 
+@pytest.mark.parametrize("name", ALL_FAMILIES)
+def test_infinite_values_raise_a_typed_error_naming_the_column(name, rng):
+    X = pd.DataFrame({"age": rng.normal(size=40), "income": rng.normal(size=40)})
+    X.loc[0, "income"] = np.inf
+    y = rng.normal(size=40)
+    with pytest.raises(PretabDataError, match="infinite values") as failure:
+        _factory(name).fit(X, y)
+    if name != "Binning":  # binning validates its input itself, without column names
+        assert "column(s) ['income']" in str(failure.value)
+
+
+def _finite_only():
+    from pretab.transformers import (
+        FourierFeatureTransformer,
+        NystroemFeaturesTransformer,
+        PeriodicEncodingTransformer,
+        RandomFourierFeaturesTransformer,
+    )
+
+    return {
+        "PLE": lambda: PLETransformer(output_dim=4),
+        "Binning": lambda: NumericBinningTransformer(output_dim=4),
+        "Periodic": lambda: PeriodicEncodingTransformer(period=10.0),
+        "Fourier": lambda: FourierFeatureTransformer(),
+        "RFF": lambda: RandomFourierFeaturesTransformer(random_state=0),
+        "Nystroem": lambda: NystroemFeaturesTransformer(n_components=10, random_state=0),
+    }
+
+
+@pytest.mark.parametrize("name", list(_finite_only()))
+@pytest.mark.parametrize("stage", ["fit", "transform"])
+def test_missing_values_into_a_finite_only_method_raise_a_typed_error(name, stage, rng):
+    """The docs promise a typed error; only binning raised PretabDataError, the others
+    let scikit-learn's check_array raise a plain ValueError("Input contains NaN.")."""
+    X = pd.DataFrame({"age": rng.uniform(0, 10, 40), "income": rng.uniform(0, 10, 40)})
+    y = rng.normal(size=40)
+    broken = X.copy()
+    broken.loc[3, "income"] = np.nan
+    transformer = _finite_only()[name]()
+    if stage == "transform":
+        transformer.fit(X, y)
+    with pytest.raises(PretabDataError, match=r"NaN") as failure:
+        transformer.fit(broken, y) if stage == "fit" else transformer.transform(broken)
+    if name != "Binning":
+        assert "['income']" in str(failure.value)
+
+
+def test_preprocessor_without_imputation_raises_a_typed_error_for_ple(rng):
+    X = pd.DataFrame({"age": rng.normal(size=40)})
+    X.loc[0, "age"] = np.nan
+    with pytest.raises(PretabDataError, match=r"PLETransformer received missing values \(NaN\)"):
+        Preprocessor(numerical_imputation=None).fit(X, rng.normal(size=40))
+
+
 # --------------------------------------------------------------------------- #
 # Out-of-range values at transform time stay finite (clip / clamp / evaluate)
 # --------------------------------------------------------------------------- #

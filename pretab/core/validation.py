@@ -243,6 +243,52 @@ def polars_to_pandas(X) -> pd.DataFrame:
     return pd.DataFrame(columns)
 
 
+def reject_non_finite(X: np.ndarray, *, allow_nan: bool, estimator) -> None:
+    """Raise :class:`~pretab.exceptions.PretabDataError` for non-finite values in ``X``.
+
+    Infinite values always raise; NaN raises unless ``allow_nan``. The message names
+    the estimator and the affected columns (by ``feature_names_in_`` when the
+    estimator has them, else by position). ``PretabDataError`` subclasses
+    ``ValueError``, the error scikit-learn's own finiteness check raises.
+
+    Parameters
+    ----------
+    X : ndarray of shape (n_samples, n_features)
+        Validated float input.
+    allow_nan : bool
+        Whether missing values (NaN) are accepted.
+    estimator : object
+        The calling transformer, named in the message.
+
+    Raises
+    ------
+    PretabDataError
+        If ``X`` contains infinite values, or NaN when ``allow_nan`` is False.
+    """
+    name = type(estimator).__name__
+    labels = getattr(estimator, "feature_names_in_", None)
+
+    def columns(mask: np.ndarray) -> list:
+        positions = np.flatnonzero(mask.any(axis=0)).tolist()
+        return [str(labels[j]) for j in positions] if labels is not None else positions
+
+    infinite = np.isinf(X)
+    if infinite.any():
+        raise PretabDataError(
+            f"{name} received infinite values in column(s) {columns(infinite)}, which have no "
+            "finite representation. Clean or clip the input first."
+        )
+    if not allow_nan:
+        missing = np.isnan(X)
+        if missing.any():
+            raise PretabDataError(
+                f"{name} received missing values (NaN) in column(s) {columns(missing)}, but it needs "
+                "finite input: expanding an undefined value has no meaning for this representation. "
+                "Impute them first, for example with the Preprocessor's imputation parameters or "
+                "missing_policy='impute'."
+            )
+
+
 def validate_2d_allow_nan(X, *, allow_nan: bool = True, reset: bool, estimator):
     """Coerce ``X`` to a 2D float array, optionally letting NaNs pass through.
 
@@ -252,7 +298,9 @@ def validate_2d_allow_nan(X, *, allow_nan: bool = True, reset: bool, estimator):
         Input data.
     allow_nan : bool, default=True
         When True, missing values are preserved so a later imputer can handle
-        them; when False, NaN/inf values raise as usual.
+        them; when False, NaN raises. Infinite values always raise. Both raise a
+        :class:`~pretab.exceptions.PretabDataError` (a ``ValueError``) naming the
+        columns, see :func:`reject_non_finite`.
     reset : bool
         When True (during ``fit``) record ``estimator.n_features_in_`` and, for a
         DataFrame, ``estimator.feature_names_in_``; when False (during
@@ -271,13 +319,13 @@ def validate_2d_allow_nan(X, *, allow_nan: bool = True, reset: bool, estimator):
     _check_feature_names(estimator, X, reset=reset)
     input_shape = getattr(X, "shape", None)
     original_dim = input_shape[1] if input_shape is not None and len(input_shape) == 2 else None
-    ensure_all_finite: Literal["allow-nan"] | bool = "allow-nan" if allow_nan else True
     X = check_array(
         X,
         dtype=np.float64,  # type: ignore
         ensure_2d=True,
-        ensure_all_finite=ensure_all_finite,  # type: ignore
+        ensure_all_finite=False,  # type: ignore
     )
+    reject_non_finite(X, allow_nan=allow_nan, estimator=estimator)
     if original_dim is not None and X.shape[1] < original_dim:
         warnings.warn(
             "Some input features were dropped during check_array validation.",
