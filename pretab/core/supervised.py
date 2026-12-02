@@ -314,11 +314,15 @@ class CrossFittedTransformer(RepresentationSpecMixin, TransformerMixin, BaseEsti
         IncompatibleParamsError
             If the wrapped transformer returns an unsupported dict of blocks,
             or if a fold's output has an invalid shape, a different width, or
-            DataFrame columns other than the all-data fit's.
+            DataFrame columns other than the all-data fit's. When the wrapped
+            transformer provides no ``get_feature_names_out`` (for example a
+            ``Pipeline`` with a ``FunctionTransformer`` step), the first fold's
+            width and columns are the reference instead.
         """
         X_arr, y_arr, receipts = self._fit_full(X, y)
-        names = list(self.estimator_.get_feature_names_out())
-        width = len(names)
+        names = self._all_data_feature_names()
+        reference = "the all-data fit" if names is not None else "the first fold"
+        width = len(names) if names is not None else None
         blocks, test_indices = [], []
         splitter = self._make_splitter()
         token = _cross_fit_active.set(True)
@@ -341,6 +345,8 @@ class CrossFittedTransformer(RepresentationSpecMixin, TransformerMixin, BaseEsti
                         f"Cross-fitting received invalid output shape {fold_out.shape}; "
                         f"expected a 2D output with {len(test_idx)} rows, one per held-out sample."
                     )
+                if width is None:
+                    width = fold_out.shape[1]
                 if fold_out.shape[1] != width:
                     raise IncompatibleParamsError(
                         "Cross-fitting requires a fixed output width across folds; expected "
@@ -352,12 +358,14 @@ class CrossFittedTransformer(RepresentationSpecMixin, TransformerMixin, BaseEsti
                 # DataFrames are stacked by column label, so a fold that kept other
                 # columns at the same width (e.g. other top categories) cannot be aligned.
                 columns = getattr(fold_out, "columns", None)
-                if columns is not None and list(columns) != names:
+                if columns is not None and names is None:
+                    names = list(columns)
+                elif columns is not None and names is not None and list(columns) != names:
                     differing = sorted(set(columns).symmetric_difference(names), key=str)
                     detail = (
-                        f"columns differ from the all-data fit in {differing}"
+                        f"columns differ from {reference} in {differing}"
                         if differing
-                        else f"column order differs from the all-data fit: expected {names}, got {list(columns)}"
+                        else f"column order differs from {reference}: expected {names}, got {list(columns)}"
                     )
                     raise IncompatibleParamsError(
                         f"Cross-fitting requires the same output columns across folds; a fold's {detail}. The wrapped "
@@ -369,6 +377,18 @@ class CrossFittedTransformer(RepresentationSpecMixin, TransformerMixin, BaseEsti
         finally:
             _cross_fit_active.reset(token)
         return _stack_folds(blocks, test_indices, X_arr)
+
+    def _all_data_feature_names(self) -> list | None:
+        """Return the all-data fit's output names, or None when it cannot name them.
+
+        A ``Pipeline`` or ``ColumnTransformer`` raises ``AttributeError`` when one of
+        its steps has no ``get_feature_names_out`` (e.g. a ``FunctionTransformer``
+        without ``feature_names_out``); cross-fitting then only needs the width.
+        """
+        try:
+            return list(self.estimator_.get_feature_names_out())
+        except AttributeError:
+            return None
 
     def get_feature_names_out(self, input_features=None):
         """Delegate output feature names to the all-data ``estimator_``."""

@@ -1700,3 +1700,58 @@ def test_cross_fitting_routes_integer_labels_and_boolean_columns_like_full_fit(l
     expected = cross_fit(X.set_axis(["amount", "flag"], axis=1))
     np.testing.assert_allclose(cross_fit(X), expected)
     pd.testing.assert_frame_equal(X, original)
+
+
+def _unnamed_pipeline():
+    from sklearn.preprocessing import FunctionTransformer
+
+    return make_pipeline(FunctionTransformer(np.log1p), PLETransformer(output_dim=5))
+
+
+def test_fit_transform_works_without_output_feature_names(data):
+    """The all-data fit's names were read only for the width and DataFrame columns, so a
+    Pipeline with a FunctionTransformer (no get_feature_names_out) raised AttributeError."""
+    X, y = data
+    X = np.abs(X)
+    cf = CrossFittedTransformer(_unnamed_pipeline(), n_folds=5, shuffle=True, random_state=0)
+    with pytest.raises(AttributeError):
+        cf.fit(X, y).get_feature_names_out()
+
+    Xt = cf.fit_transform(X, y)
+
+    assert Xt.shape == (X.shape[0], 5)
+    for train_idx, test_idx in KFold(n_splits=5, shuffle=True, random_state=0).split(X):
+        fold = _unnamed_pipeline().fit(X[train_idx], y[train_idx])
+        np.testing.assert_allclose(Xt[test_idx], fold.transform(X[test_idx]))
+
+
+def test_column_transformer_without_output_feature_names_is_cross_fitted(data):
+    from sklearn.preprocessing import FunctionTransformer
+
+    _, y = data
+    X = np.random.default_rng(1).uniform(1.0, 5.0, size=(len(y), 2))
+    wrapped = ColumnTransformer([("ple", PLETransformer(output_dim=4), [0]), ("log", FunctionTransformer(np.log), [1])])
+    Xt = CrossFittedTransformer(wrapped, n_folds=4, random_state=0).fit_transform(X, y)
+
+    assert Xt.shape == (X.shape[0], 5)
+    np.testing.assert_allclose(Xt[:, 4], np.log(X[:, 1]))
+
+
+class _FoldDependentWidth(TransformerMixin, BaseEstimator):
+    """A transformer without names whose width depends on the rows it is fit on."""
+
+    def fit(self, X, y=None):
+        self.width_ = 2 + int(np.asarray(X)[0, 0] > 0)
+        return self
+
+    def transform(self, X):
+        return np.zeros((len(X), self.width_))
+
+
+def test_fold_width_is_still_checked_without_output_feature_names():
+    # The first fold is fit on rows 6-11 (width 2), the second on rows 0-5 (width 3).
+    X = np.r_[[[1.0]], -np.ones((5, 1)), -np.ones((6, 1))]
+    y = np.arange(12, dtype=float)
+    cf = CrossFittedTransformer(_FoldDependentWidth(), n_folds=2, shuffle=False)
+    with pytest.raises(IncompatibleParamsError, match="fixed output width"):
+        cf.fit_transform(X, y)

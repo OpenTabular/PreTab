@@ -34,7 +34,9 @@ transforming new data with an all-data model.
 A wrapped :class:`~pretab.Preprocessor` must use ``output_structure="matrix"``.
 Cross-fitting accepts dense arrays, sparse matrices, and DataFrames as output,
 but not dictionaries of feature blocks. Each fold must match the all-data
-model's output width and, for DataFrames, its column names and order.
+model's output width and, for DataFrames, its column names and order. When the
+wrapped estimator provides no ``get_feature_names_out``, the first fold's width
+and columns are the reference.
 
 The wrapper's keyword-only ``task_validation`` checks its splitter's configured
 task. It does not replace the wrapped estimator's policy. If a later pipeline
