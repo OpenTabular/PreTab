@@ -13,13 +13,38 @@ def _is_missing_value(value) -> bool:
     return bool(pd.isna(value))
 
 
+def _sorted_categories(values: np.ndarray) -> list:
+    """Return the distinct categories of ``values`` in sorted order.
+
+    Categories of one type keep their natural order (``np.unique``). A column that
+    mixes types that cannot be compared, such as ints and strings in an object
+    column, is ordered by type name first and naturally within each type, so the
+    numbering is still deterministic.
+    """
+    try:
+        return list(np.unique(values))
+    except TypeError:
+        groups: dict[str, list] = {}
+        for value in dict.fromkeys(values):
+            groups.setdefault(type(value).__name__, []).append(value)
+        ordered = []
+        for name in sorted(groups):
+            try:
+                ordered.extend(sorted(groups[name]))
+            except TypeError:
+                ordered.extend(sorted(groups[name], key=repr))
+        return ordered
+
+
 class ContinuousOrdinalTransformer(RepresentationSpecMixin, TransformerMixin, BaseEstimator):
     """Encode categorical features as continuous integer values.
 
     Each unique category within a feature is assigned an integer based on its
     sorted order. Unknown, missing (``None``, ``pd.NA`` or NaN), or unseen categories are
     mapped to ``0``. This is useful for models that can only handle numerical
-    input.
+    input. A feature that mixes types which cannot be compared (e.g. ints and
+    strings in one object column) is ordered by type name, then naturally within
+    each type.
 
     Attributes
     ----------
@@ -76,7 +101,7 @@ class ContinuousOrdinalTransformer(RepresentationSpecMixin, TransformerMixin, Ba
             # Missing values are excluded before sorting: np.unique
             # cannot compare a NaN or None against a string category.
             non_missing = np.array([v for v in column if not _is_missing_value(v)], dtype=object)
-            categories = np.unique(non_missing) if non_missing.size else np.array([], dtype=object)
+            categories = _sorted_categories(non_missing) if non_missing.size else []
             mapping = {category: i + 1 for i, category in enumerate(categories)}
             mapping[None] = 0  # Assign 0 to unknown/missing values
             self.mapping_.append(mapping)

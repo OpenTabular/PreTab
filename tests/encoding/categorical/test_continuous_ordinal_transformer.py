@@ -66,3 +66,35 @@ def test_continuous_ordinal_all_missing_and_transform_time_missing():
     clean = ContinuousOrdinalTransformer().fit(pd.DataFrame({"c": ["a", "b"]}))
     transformed = clean.transform(pd.DataFrame({"c": [pd.NA, "unseen", "a"]}))
     assert transformed.ravel().tolist() == [0, 0, 1]
+
+
+def test_continuous_ordinal_numbers_mixed_type_categories():
+    """np.unique cannot sort ints next to strings, so fit raised TypeError."""
+    X = pd.DataFrame({"c": pd.Series([10, "b", 2, "a", np.nan, 2], dtype=object)})
+    transformer = ContinuousOrdinalTransformer().fit(X)
+
+    assert transformer.mapping_[0] == {2: 1, 10: 2, "a": 3, "b": 4, None: 0}
+    transformed = transformer.transform(pd.DataFrame({"c": pd.Series([2, "a", 10, "unseen", None], dtype=object)}))
+    assert transformed.ravel().tolist() == [1, 3, 2, 0, 0]
+
+
+def test_continuous_ordinal_keeps_the_sorted_order_of_one_type():
+    X = pd.DataFrame({"c": [10, 2, 1, 2]})
+    assert ContinuousOrdinalTransformer().fit_transform(X).ravel().tolist() == [3, 2, 1, 2]
+
+
+def test_preprocessor_encodes_a_mixed_type_categorical_column():
+    import json
+
+    from pretab import Preprocessor
+
+    rng = np.random.default_rng(0)
+    # One most frequent category: scikit-learn 1.6's SimpleImputer cannot break a
+    # most-frequent tie between an int and a str (later versions can).
+    X = pd.DataFrame({"code": pd.Series([1, "a", "a", 2, "b", 10] * 10, dtype=object), "x": rng.normal(size=60)})
+    pre = Preprocessor(numerical_method="minmax").fit(X, rng.normal(size=60))
+
+    assert pre.categorical_features_ == ["code"]
+    out = pre.transform(X, return_array=True)
+    restored = Preprocessor.from_spec(json.loads(json.dumps(pre.to_spec())))
+    np.testing.assert_array_equal(restored.transform(X, return_array=True), out)
