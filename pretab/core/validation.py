@@ -10,7 +10,7 @@ import sys
 import warnings
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 import pandas as pd
@@ -148,8 +148,11 @@ def _validate_task_target(
     """Diagnose clear mismatches for a validated task, mode and target-consuming role.
 
     Inspect only supported single-output targets. The caller retains ownership
-    of target validation and passes the original target on to fitting.
+    of target validation and passes the original target on to fitting. A polars
+    Series is inspected through its NumPy values.
     """
+    if _is_polars_series(y):
+        y = cast(Any, y).to_numpy()
     if mode == "off" or not isinstance(y, (np.ndarray, pd.Series, pd.DataFrame, pd.Index, list, tuple)):
         return
     try:
@@ -200,6 +203,12 @@ def _validate_task_target(
     if mode == "raise":
         raise invalid_param_error(estimator, "task", task, f"{detail}; {fix}.")
     warnings.warn(f"{estimator}: {detail}; {fix}.", ConfigWarning, stacklevel=2)
+
+
+def _is_polars_series(y) -> bool:
+    """Return True if ``y`` is a polars Series, without importing polars."""
+    polars = sys.modules.get("polars")
+    return polars is not None and isinstance(y, polars.Series)
 
 
 def is_polars_frame(X) -> bool:

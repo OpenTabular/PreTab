@@ -97,3 +97,57 @@ def test_task_target_skips_indeterminate_inputs_before_sklearn(target, mode, mon
 
     monkeypatch.setattr(validation, "type_of_target", unexpected_inspection)
     validation._validate_task_target(target, task="classification", mode=mode, estimator="Example", role="placement")
+
+
+@pytest.mark.parametrize(
+    ("values", "task", "observed"),
+    [
+        pytest.param([0.1, 1.25, 3.5], "classification", "continuous", id="continuous"),
+        pytest.param(["private-a", "private-b", "private-a"], "regression", "binary", id="binary-text"),
+    ],
+)
+@pytest.mark.parametrize("mode", ["warn", "raise"])
+def test_task_target_inspects_a_polars_series(values, task, observed, mode):
+    """A polars Series was not in the inspected container types, so the diagnostic
+    and the warning never fired and scikit-learn's own error surfaced instead."""
+    pl = pytest.importorskip("polars")
+    target = pl.Series(values)
+    suggested = "regression" if task == "classification" else "classification"
+    match = rf"(?s)Example.*placement.*task='{task}'.*'{observed}'.*task='{suggested}'"
+
+    def inspect_target():
+        validation._validate_task_target(target, task=task, mode=mode, estimator="Example", role="placement")
+
+    if mode == "warn":
+        with pytest.warns(ConfigWarning, match=match):
+            inspect_target()
+    else:
+        with pytest.raises(InvalidParamError, match=match):
+            inspect_target()
+    assert target.to_list() == values
+
+
+@pytest.mark.parametrize("values", [[0, 1, 0], [True, False, True], [0.1, None, 3.5]], ids=["binary", "bool", "null"])
+def test_task_target_leaves_consistent_or_missing_polars_targets_quiet(values):
+    pl = pytest.importorskip("polars")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        validation._validate_task_target(
+            pl.Series(values), task="classification", mode="raise", estimator="Example", role="placement"
+        )
+
+
+def test_preprocessor_task_validation_applies_to_a_polars_target():
+    pl = pytest.importorskip("polars")
+    from pretab import CrossFittedTransformer, Preprocessor
+
+    X = pd.DataFrame({"views": np.arange(32.0)})
+    price = pl.Series(np.linspace(120_000.25, 450_000.75, 32))
+    pre = Preprocessor(numerical_method="rbf", output_dim=3, task="classification", task_validation="raise")
+    with pytest.raises(InvalidParamError, match="'continuous'"):
+        pre.fit(X, price)
+    cross_fitted = CrossFittedTransformer(
+        Preprocessor(numerical_method="minmax"), n_folds=3, task="classification", task_validation="raise"
+    )
+    with pytest.raises(InvalidParamError, match="'continuous'"):
+        cross_fitted.fit_transform(X, price)
