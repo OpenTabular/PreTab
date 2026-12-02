@@ -674,7 +674,9 @@ class Preprocessor(TransformerMixin, BaseEstimator):
             # An empty column is represented by one constant value, so the policy
             # treats it like any other constant column.
             numeric_values[:, np.isnan(numeric_values).all(axis=0)] = 0.0
-            apply_constant_policy(numeric_values, self.policy_, estimator=self)
+            # The sub-array holds only the numerical columns, so name them by label:
+            # a position in it is not the column's position in X.
+            apply_constant_policy(numeric_values, self.policy_, estimator=self, labels=numerical_features)
 
         self._validate_fit_output()
         fit_summary = self._resolved_config_summary(resolved, config, numerical_features=numerical_features)
