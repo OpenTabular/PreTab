@@ -1666,7 +1666,12 @@ class Preprocessor(TransformerMixin, BaseEstimator):
         dict
             Fingerprint, schema / library versions, random seed, output dtype and
             format, input/output widths, and representation families keyed by
-            source or public group key. Active groups also have a ``feature_groups``
+            source or public group key. The values are JSON-serializable: the
+            seed is a Python int (or None), ``dtype`` is the NumPy dtype name
+            (e.g. ``"float32"``, or None for the native ``float64`` output), and
+            ``output_format`` is the format resolved at ``fit`` (``"dense"`` or
+            ``"sparse"``, so ``"auto"`` is reported as what it chose). Active
+            groups also have a ``feature_groups``
             mapping with canonical string ``source_features``, actual full-block
             ``dimension`` (including raw indicators), and half-open ``output_slice``.
             Group metadata comes from the fitted graph, not current requests.
@@ -1692,9 +1697,14 @@ class Preprocessor(TransformerMixin, BaseEstimator):
             "schema_version": SCHEMA_VERSION,
             "pretab_version": spec["pretab_version"],
             "library_versions": spec["library_versions"],
-            "random_state": self.random_state,
-            "output_format": self.output_format,
-            "dtype": None if self.dtype is None else str(self.dtype),
+            # Report the effective values, so the summary is JSON-loggable and the
+            # same before and after a spec round trip (which stores np.dtype objects).
+            "random_state": (
+                self.random_state.item() if isinstance(self.random_state, np.generic) else self.random_state
+            ),
+            # Spec files written before output_format_ existed keep the requested format.
+            "output_format": getattr(self, "output_format_", self.output_format),
+            "dtype": None if self.dtype is None else str(np.dtype(self.dtype)),
             "n_features_in": int(self.n_features_in_),
             "n_output_features": len(spec["feature_names_out"]),
             "representations": representations,

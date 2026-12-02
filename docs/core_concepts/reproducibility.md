@@ -147,7 +147,10 @@ regression.
 ```
 
 `reproducibility_report()` returns a structured summary for logging: the fingerprint,
-versions, seed, output dtype and format, output widths, and the per-feature families.
+versions, seed, output dtype and format, output widths, and the per-feature families. Every
+value is JSON-serializable and reports the fitted output: the dtype by its NumPy name (such as
+`"float32"`) and the format resolved at `fit` (`"dense"` or `"sparse"`, also for
+`output_format="auto"`). A spec round trip leaves the report unchanged.
 
 ```python
 pre.reproducibility_report()
