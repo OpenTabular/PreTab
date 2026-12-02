@@ -415,8 +415,11 @@ NUMERICAL_METHODS: dict[str, tuple[type, list[str]]] = {
 }
 # Mutable so :func:`pretab.register_representation` can extend the categorical
 # whitelist in place and have the config / factory layers (which import this
-# name) observe the addition immediately.
-CATEGORICAL_METHODS: set[str] = set(categorical_method_names())
+# name) observe the addition immediately. Like ``NUMERICAL_METHODS`` it holds only
+# ``preprocessor_compatible`` methods.
+CATEGORICAL_METHODS: set[str] = {
+    name for name, spec in TRANSFORMER_REGISTRY.items() if spec.is_categorical and spec.preprocessor_compatible
+}
 
 
 def get_spec(method: str) -> TransformerSpec:
@@ -460,8 +463,10 @@ def register_spec(spec: TransformerSpec, *, override: bool = False) -> Transform
 
     Updates the registry and the derived ``NUMERICAL_METHODS`` /
     ``CATEGORICAL_METHODS`` views in place, so the config and factory layers
-    (which import those names) immediately observe the new method. This backs the
-    public :func:`pretab.register_representation`.
+    (which import those names) immediately observe the new method. A method with
+    ``preprocessor_compatible=False`` is registered but enters neither view, so it
+    cannot be selected per column through ``Preprocessor``. This backs the public
+    :func:`pretab.register_representation`.
 
     Parameters
     ----------
@@ -487,7 +492,7 @@ def register_spec(spec: TransformerSpec, *, override: bool = False) -> Transform
     TRANSFORMER_REGISTRY[spec.name] = spec
     if spec.is_numerical and spec.preprocessor_compatible:
         NUMERICAL_METHODS[spec.name] = (spec.transformer_cls, list(spec.allowed_args))
-    if spec.is_categorical:
+    if spec.is_categorical and spec.preprocessor_compatible:
         CATEGORICAL_METHODS.add(spec.name)
     return spec
 
