@@ -288,6 +288,10 @@ pre.set_output(transform="pandas").transform(df)
 2  1.000000         1.0         0.0
 ```
 
+Each DataFrame column keeps its own dtype, as with scikit-learn's `ColumnTransformer`: with
+`categorical_method="none"`, the raw categories stay `object` while the numeric columns stay
+numeric. The same holds for the dense blocks of `output_structure="blocks"`.
+
 ```{warning}
 `set_output` always wins. If a downstream step unexpectedly receives a DataFrame instead of
 the array or dict you configured, check whether `set_output` was called anywhere upstream
